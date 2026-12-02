@@ -67,6 +67,7 @@ internal class BackupViewModel(database: PersonalDatabase, private val resolver:
                         runCatching { DocumentsContract.deleteDocument(resolver, failedOutput) }.getOrDefault(false)
                     }
                     val details = when (e.message) {
+                        LINKED_RESTORE_MESSAGE -> e.message
                         "This is not a Poros backup.", "This backup format is not supported. Use an app version that supports it.",
                         "This backup uses an unsupported data schema.", "Backup checksum failed. Choose an undamaged backup.",
                         "Backup exceeds the 8 MiB limit.", "Backup exceeds the 20,000-record limit.", "Too many backup records." -> e.message

@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.net.URI
 
 plugins {
     id("com.android.application")
@@ -19,6 +20,21 @@ val releaseStoreFile = signingValue("POROS_KEYSTORE_FILE", "storeFile")
 val releaseStorePassword = signingValue("POROS_STORE_PASSWORD", "storePassword")
 val releaseKeyAlias = signingValue("POROS_KEY_ALIAS", "keyAlias")
 val releaseKeyPassword = signingValue("POROS_KEY_PASSWORD", "keyPassword")
+
+val productionCloudOrigin = providers.gradleProperty("porosProductionCloudUrl").orElse("")
+val releaseCloudUrl = productionCloudOrigin.map { value ->
+    if (value.isBlank()) return@map ""
+    val url = URI(value)
+    val host = url.host?.lowercase().orEmpty()
+    val privateSuffixes = listOf(".localhost", ".local", ".internal", ".test", ".invalid", ".example")
+    require(
+        url.scheme == "https" && url.rawAuthority == url.host &&
+            host.matches(Regex("[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z][a-z0-9-]*")) &&
+            privateSuffixes.none { host.endsWith(it) } && url.rawQuery == null &&
+            url.rawFragment == null && (url.rawPath == "" || url.rawPath == "/")
+    ) { "porosProductionCloudUrl must be a public HTTPS origin." }
+    "https://$host"
+}
 
 val validateReleaseSigning = tasks.register("validateReleaseSigning") {
     group = "verification"
@@ -52,8 +68,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Increase versionCode for every distributed release, keeping it identical on both PCs.
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 5
+        versionName = "0.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -68,11 +84,13 @@ android {
         debug {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
+            buildConfigField("String", "POROS_CLOUD_URL", "\"http://127.0.0.1:3026\"")
         }
         release {
             isDebuggable = false
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("release")
+            buildConfigField("String", "POROS_CLOUD_URL", "\"${releaseCloudUrl.get()}\"")
         }
     }
     compileOptions {
@@ -106,6 +124,7 @@ dependencies {
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.work:work-runtime-ktx:2.11.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("com.squareup.okhttp3:okhttp:5.3.2")
     // Strict streaming JSON parser only; backup field mapping/canonical serialization are explicit.
     implementation("com.google.code.gson:gson:2.13.2")
     testImplementation("junit:junit:4.13.2")

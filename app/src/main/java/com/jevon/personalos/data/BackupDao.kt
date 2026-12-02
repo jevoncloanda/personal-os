@@ -3,10 +3,25 @@ package com.jevon.personalos.data
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import com.jevon.personalos.sync.DatasetCounts
 
 /** Bulk recovery access only. BackupStore owns validation and the encompassing transaction. */
 @Dao
 internal interface BackupDao {
+    @Query("""
+        SELECT (SELECT COUNT(*) FROM accounts) AS accounts,
+            (SELECT COUNT(*) FROM categories) AS categories,
+            (SELECT COUNT(*) FROM entries) AS entries,
+            (SELECT COUNT(*) FROM budgets) AS budgets,
+            (SELECT COUNT(*) FROM subscriptions) AS subscriptions,
+            (SELECT COUNT(*) FROM subscription_payments) AS payments,
+            (SELECT COUNT(*) FROM events) AS events,
+            (SELECT COUNT(*) FROM reminders) AS reminders,
+            (SELECT COUNT(*) FROM reminder_completions) AS completions,
+            (SELECT COUNT(*) FROM library_items) AS library
+    """)
+    suspend fun datasetCounts(): DatasetCounts
+
     @Query("SELECT COALESCE(SUM(length(CAST(subtitle||description||notes||author||isbn||platform||COALESCE(provider,'')||COALESCE(providerId,'') AS BLOB))),0) FROM library_items")
     suspend fun libraryTextBytes(): Long
     @Query("SELECT (SELECT COUNT(*) FROM accounts)+(SELECT COUNT(*) FROM categories)+(SELECT COUNT(*) FROM entries)+(SELECT COUNT(*) FROM budgets)+(SELECT COUNT(*) FROM events)+(SELECT COUNT(*) FROM reminders)+(SELECT COUNT(*) FROM subscriptions)+(SELECT COUNT(*) FROM subscription_payments)+(SELECT COUNT(*) FROM library_items)+(SELECT COUNT(*) FROM reminder_completions)+(SELECT COUNT(*) FROM alert_preferences)")

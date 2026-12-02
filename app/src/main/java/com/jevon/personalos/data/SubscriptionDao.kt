@@ -2,6 +2,9 @@ package com.jevon.personalos.data
 
 import androidx.room.*
 import com.jevon.personalos.subscriptions.*
+import com.jevon.personalos.sync.SyncWire
+import com.jevon.personalos.sync.paymentDraft
+import com.jevon.personalos.sync.putDraft
 import java.time.LocalDate
 import java.util.UUID
 
@@ -44,6 +47,7 @@ abstract class SubscriptionDao : MoneyDao() {
         val next = nextUnpaid(value, history.map { it.dueEpochDay }.toSet())
         val saved = value.copy(nextDueEpochDay = next ?: value.nextDueEpochDay, active = value.active && next != null)
         if (create) insertSubscription(saved) else check(updateSubscription(saved) == 1)
+        capturePut(saved, old, request = value)
     }
 
     @Transaction
@@ -60,10 +64,20 @@ abstract class SubscriptionDao : MoneyDao() {
         val paid = paymentsFor(id).map { it.dueEpochDay }.toSet()
         require(due !in paid) { "This renewal is already paid. Correct it in payment history" }
         require(expense.kind == EntryKind.EXPENSE && expense.currencyCode == value.currencyCode) { "Payment must be an expense in the subscription currency" }
-        saveEntry(expense, true)
-        insertPayment(SubscriptionPaymentEntity(UUID.randomUUID().toString(), id, due, expense.id))
+        val (_, bookkeeping) = writeEntry(expense, true)
+        val link = SubscriptionPaymentEntity(UUID.randomUUID().toString(), id, due, expense.id)
+        insertPayment(link)
         val next = nextUnpaid(value, paid + due)
-        check(updateSubscription(value.copy(nextDueEpochDay = next ?: value.nextDueEpochDay, active = next != null)) == 1)
+        val saved = value.copy(nextDueEpochDay = next ?: value.nextDueEpochDay, active = next != null)
+        check(updateSubscription(saved) == 1)
+        if (syncBound()) {
+            val account = bookkeeping?.let(SyncWire::encode)
+            captureGroup(
+                listOfNotNull(account?.let { putDraft(it, create = true) }, paymentDraft("record", link, expense)),
+                listOfNotNull(account, SyncWire.encode(expense), SyncWire.encode(link), SyncWire.encode(saved)),
+                listOf(SyncWire.encode(value)),
+            )
+        }
     }
 
     /** Temporarily detach inside this transaction so the ordinary ledger validator owns corrections. */
@@ -73,8 +87,16 @@ abstract class SubscriptionDao : MoneyDao() {
         val value = requireNotNull(subscription(link.subscriptionId))
         require(expense.id == link.entryId && expense.kind == EntryKind.EXPENSE && expense.currencyCode == value.currencyCode) { "Keep the linked expense and its currency" }
         removePayment(link.id)
-        saveEntry(expense, false)
+        val (old, bookkeeping) = writeEntry(expense, false)
         insertPayment(link)
+        if (old != expense && syncBound()) {
+            val account = bookkeeping?.let(SyncWire::encode)
+            captureGroup(
+                listOfNotNull(account?.let { putDraft(it, create = true) }, paymentDraft("correct", link, expense)),
+                listOfNotNull(account, SyncWire.encode(expense)),
+                listOf(SyncWire.encode(requireNotNull(old)), SyncWire.encode(link), SyncWire.encode(value)),
+            )
+        }
     }
 
     @Transaction
@@ -82,11 +104,22 @@ abstract class SubscriptionDao : MoneyDao() {
         val link = requireNotNull(payment(paymentId)) { "Payment no longer exists" }
         val value = requireNotNull(subscription(link.subscriptionId))
         removePayment(link.id)
-        deleteEntry(link.entryId)
+        val expense = requireNotNull(writeEntryDeletion(link.entryId))
         // Reopen this occurrence only if it still belongs to the current schedule.
         val schedule = value.copy(nextDueEpochDay = value.recurrence.anchorEpochDay)
-        if (renewalOnOrAfter(schedule, link.dueEpochDay) == link.dueEpochDay && link.dueEpochDay < value.nextDueEpochDay) {
-            check(updateSubscription(value.copy(nextDueEpochDay = link.dueEpochDay)) == 1)
+        val reopened = if (
+            renewalOnOrAfter(schedule, link.dueEpochDay) == link.dueEpochDay &&
+            link.dueEpochDay < value.nextDueEpochDay
+        ) value.copy(nextDueEpochDay = link.dueEpochDay) else null
+        if (reopened != null) check(updateSubscription(reopened) == 1)
+        if (syncBound()) {
+            val payment = SyncWire.encode(link)
+            val entry = SyncWire.encode(expense)
+            captureGroup(
+                listOf(paymentDraft("undo", link)),
+                listOfNotNull(payment.copy(data = null), entry.copy(data = null), reopened?.let(SyncWire::encode)),
+                listOf(payment, entry, SyncWire.encode(value)),
+            )
         }
     }
 }

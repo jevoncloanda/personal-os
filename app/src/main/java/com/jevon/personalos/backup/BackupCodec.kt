@@ -39,6 +39,19 @@ internal object BackupCodec {
     }
 
     private fun record(vararg fields: Pair<String, Any?>) = linkedMapOf(*fields)
+
+    // Sync shares the v4 domain field mapping. The portable envelope remains unchanged.
+    internal fun encodeRow(section: String, data: BackupData): Map<String, Any?> {
+        val rows = encodeData(data).getValue(section) as List<*>
+        return objectValue(rows.single())
+    }
+
+    internal fun decodeRow(section: String, row: Map<String, Any?>): BackupData {
+        val sections = encodeData(BackupData()).toMutableMap()
+        require(section in sections)
+        sections[section] = listOf(row)
+        return decodeData(sections, 4)
+    }
     private fun repeat(value: Recurrence) = record("frequency" to value.frequency?.name, "interval" to value.interval,
         "anchorEpochDay" to value.anchorEpochDay, "untilEpochDay" to value.untilEpochDay)
     private fun encodeData(data: BackupData): Map<String, Any?> = record(

@@ -1,6 +1,15 @@
 package com.jevon.personalos.data
 
 import androidx.room.*
+import com.jevon.personalos.sync.SyncApplyDao
+import com.jevon.personalos.sync.SyncBinding
+import com.jevon.personalos.sync.SyncInboxChange
+import com.jevon.personalos.sync.SyncInitialBatch
+import com.jevon.personalos.sync.SyncInitialization
+import com.jevon.personalos.sync.SyncOutboxGroup
+import com.jevon.personalos.sync.SyncOutboxRef
+import com.jevon.personalos.sync.SyncRevision
+import com.jevon.personalos.sync.SyncStoreDao
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -21,14 +30,19 @@ abstract class PersonalDao : LibraryDao() {
     entities = [AccountEntity::class, CategoryEntity::class, EntryEntity::class, BudgetEntity::class,
         EventEntity::class, ReminderEntity::class, SubscriptionEntity::class,
         SubscriptionPaymentEntity::class, LibraryItemEntity::class, ReminderCompletionEntity::class,
-        AlertPreferenceEntity::class, AlertStateEntity::class],
-    version = 5,
+        AlertPreferenceEntity::class, AlertStateEntity::class, SyncBinding::class, SyncOutboxGroup::class,
+        SyncOutboxRef::class, SyncRevision::class, SyncInboxChange::class, SyncInitialization::class,
+        SyncInitialBatch::class],
+    version = 7,
+    autoMigrations = [AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)],
     exportSchema = true,
 )
 @TypeConverters(DatabaseConverters::class)
 abstract class PersonalDatabase : RoomDatabase() {
     abstract fun personalDao(): PersonalDao
     internal abstract fun backupDao(): BackupDao
+    internal abstract fun syncDao(): SyncStoreDao
+    internal abstract fun syncApplyDao(): SyncApplyDao
     companion object {
         val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {

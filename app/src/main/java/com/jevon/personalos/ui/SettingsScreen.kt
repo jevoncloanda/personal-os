@@ -43,6 +43,7 @@ internal fun SettingsScreen(
     selectBudget: (String?) -> Unit,
     openBackup: () -> Unit,
     openBudgets: () -> Unit,
+    openCloud: () -> Unit,
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as PersonalOsApplication
@@ -160,6 +161,12 @@ internal fun SettingsScreen(
             Text("Your records work offline. Backups are unencrypted. Choose a trusted location. Appearance and Today preferences stay on this device.",
                 Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        SettingsSection("Poros Cloud", AppIcons.Cloud) {
+            SettingsRow(
+                AppIcons.Cloud, "Cloud connection", "Sign in or manage trusted devices",
+                onClick = openCloud,
+            )
         }
         SettingsSection("About Poros", AppIcons.Info) {
             Row(

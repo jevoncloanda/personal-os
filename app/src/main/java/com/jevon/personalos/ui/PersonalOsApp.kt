@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.jevon.personalos.PersonalOsApplication
 import com.jevon.personalos.BuildConfig
 import com.jevon.personalos.backup.BackupViewModel
+import com.jevon.personalos.cloud.CloudViewModel
 import com.jevon.personalos.subscriptions.SubscriptionViewModel
 import com.jevon.personalos.schedule.RecordTarget
 import com.jevon.personalos.schedule.ScheduleViewModel
@@ -139,9 +140,15 @@ fun PersonalOsApp(
                 modifier = Modifier.weight(1f),
                 containerColor = Color.Transparent,
                 topBar = {
-                    val nested = route in listOf("subscriptions", "backup", "alerts")
+                    val nested = route in listOf("subscriptions", "backup", "alerts", "cloud")
                     val today = route == "today"
-                    val title = when (route) { "alerts" -> "Notifications"; "backup" -> "Backup & restore"; "subscriptions" -> "Subscriptions"; else -> current.label }
+                    val title = when (route) {
+                        "alerts" -> "Notifications"
+                        "backup" -> "Backup & restore"
+                        "subscriptions" -> "Subscriptions"
+                        "cloud" -> "Poros Cloud"
+                        else -> current.label
+                    }
                     TopAppBar(title = {
                         if (nested) Text(title, style = MaterialTheme.typography.titleLarge)
                         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (today) 8.dp else 12.dp)) {
@@ -164,11 +171,11 @@ fun PersonalOsApp(
                         navigationIcon = { if (nested) IconButton(onClick = { backDispatcher?.onBackPressed() }) { Icon(AppIcons.ArrowBack, "Back") } },
                         actions = {
                             DeveloperPreviewAction(model)
-                            if (route != "settings") IconButton(onClick = { navigate("settings") }) { Icon(AppIcons.Settings, "Settings") }
+                            if (route !in listOf("settings", "cloud")) IconButton(onClick = { navigate("settings") }) { Icon(AppIcons.Settings, "Settings") }
                         })
                 },
                 bottomBar = {
-                    if (!rail && route !in listOf("backup", "alerts")) NavigationBar(
+                    if (!rail && route !in listOf("backup", "alerts", "cloud")) NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
                         Destination.entries.forEach { destination ->
                             NavigationBarItem(selected = destination == current, onClick = { navigate(destination.route) },
@@ -181,7 +188,7 @@ fun PersonalOsApp(
                     }
                 },
                 floatingActionButton = {
-                    if (!rail && route !in listOf("backup", "alerts")) FloatingActionButton(onClick = { quickAdd = true },
+                    if (!rail && route !in listOf("backup", "alerts", "cloud")) FloatingActionButton(onClick = { quickAdd = true },
                         containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
                         shape = MaterialTheme.shapes.medium) { Icon(AppIcons.Add, "Quick add") }
                 },
@@ -194,8 +201,24 @@ fun PersonalOsApp(
                         composable("money") { MoneyScreen(money, requestedMoney, { requestedMoney = null }, { nav.navigate("subscriptions") }, settings.preferredCurrency, { navigate("subscription/$it") }) }
                         composable("settings") { SettingsScreen(settings, (state as? TodayState.Ready)?.content,
                             model::setTheme, model::setDynamicColor, model::setPreferredCurrency, model::setTodayBudget,
-                            { nav.navigate("backup") { launchSingleTop = true } }, { navigate("money-budgets") }) }
+                            { nav.navigate("backup") { launchSingleTop = true } }, { navigate("money-budgets") },
+                            { nav.navigate("cloud") { launchSingleTop = true } }) }
                         composable("backup") { BackupScreen(backup) }
+                        composable("cloud") {
+                            val cloud: CloudViewModel = viewModel(
+                                factory = viewModelFactory {
+                                    initializer {
+                                        CloudViewModel(
+                                            application.cloudSessions,
+                                            application.datasetLinking,
+                                            application.syncEngine,
+                                            scheduleSync = { application.syncWork.schedule() },
+                                        )
+                                    }
+                                },
+                            )
+                            CloudScreen(cloud) { nav.navigate("backup") { launchSingleTop = true } }
+                        }
                         composable("subscriptions") { SubscriptionScreen(subscriptions, requestedSubscription, { requestedSubscription = null }, {configureAlerts(RecordTarget("SUBSCRIPTION",it))}, settings.preferredCurrency) }
                         composable("schedule") { ScheduleScreen(schedule,scheduleDomain?.let{RecordTarget(it,scheduleId,scheduleDay)},{scheduleDomain=null},{navigate("subscription/$it")},::configureAlerts) }
                         composable("alerts"){AlertSettingsScreen(application.database,application.alerts,RecordTarget(alertDomain,alertId)){nav.popBackStack()}}

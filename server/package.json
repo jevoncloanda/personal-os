@@ -1,0 +1,35 @@
+{
+  "name": "poros-cloud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.11.0",
+  "engines": {
+    "node": "^26.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "test": "node --test tests/auth.test.mjs tests/sync.test.mjs"
+  },
+  "dependencies": {
+    "@fastify/error": "4.3.0",
+    "@fastify/rate-limit": "11.3.0",
+    "@fastify/type-provider-typebox": "6.3.0",
+    "@node-rs/argon2": "2.2.2",
+    "ajv-formats": "3.0.1",
+    "drizzle-orm": "0.45.4",
+    "fastify": "5.12.8",
+    "jose": "6.2.18",
+    "pg": "8.23.1",
+    "typebox": "1.4.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11",
+    "typescript": "7.0.2"
+  }
+}

@@ -3,6 +3,9 @@ package com.jevon.personalos.data
 import androidx.room.*
 import com.jevon.personalos.schedule.*
 import java.time.*
+import com.jevon.personalos.sync.SyncWire
+import com.jevon.personalos.sync.deleteDraft
+import com.jevon.personalos.sync.putDraft
 
 @Dao
 abstract class ScheduleDao : SubscriptionDao() {
@@ -21,9 +24,9 @@ abstract class ScheduleDao : SubscriptionDao() {
     @Update protected abstract suspend fun updateEvent(value: EventEntity): Int
     @Insert protected abstract suspend fun insertReminder(value: ReminderEntity)
     @Update protected abstract suspend fun updateReminder(value: ReminderEntity): Int
-    @Query("DELETE FROM events WHERE id=:id") abstract suspend fun deleteEvent(id: String)
-    @Query("DELETE FROM reminders WHERE id=:id") abstract suspend fun deleteReminder(id: String)
-    @Insert(onConflict = OnConflictStrategy.IGNORE) protected abstract suspend fun insertCompletion(value: ReminderCompletionEntity)
+    @Query("DELETE FROM events WHERE id=:id") protected abstract suspend fun removeEvent(id: String)
+    @Query("DELETE FROM reminders WHERE id=:id") protected abstract suspend fun removeReminder(id: String)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) protected abstract suspend fun insertCompletion(value: ReminderCompletionEntity): Long
     @Query("DELETE FROM reminder_completions WHERE reminderId=:id AND revision=:revision AND occurrenceEpochDay=:day")
     protected abstract suspend fun removeCompletion(id: String, revision: Long, day: Long)
     @Query("SELECT * FROM alert_preferences ORDER BY id LIMIT 5001") abstract suspend fun alertPreferences(): List<AlertPreferenceEntity>
@@ -56,29 +59,82 @@ abstract class ScheduleDao : SubscriptionDao() {
         val changed = old != null && (old.startsAtMillis != value.startsAtMillis || old.endsAtMillis != value.endsAtMillis || old.zoneId != value.zoneId || old.allDay != value.allDay || old.recurrence != value.recurrence)
         val saved = value.copy(revision = if (changed) Math.addExact(old!!.revision,1) else old?.revision ?: 0)
         if (create) insertEvent(saved) else check(updateEvent(saved)==1)
+        capturePut(saved, old)
     }
     @Transaction open suspend fun saveReminder(value: ReminderEntity, create: Boolean) {
         text(value.id,value.title,value.notes); ZoneId.of(value.zoneId)
         recurrence(value.recurrence,reminderBaseDate(value))
         val old = if (create) null else requireNotNull(reminder(value.id)) { "Reminder no longer exists" }
         val changed = old != null && (old.dueAtMillis != value.dueAtMillis || old.zoneId != value.zoneId || old.dateOnly != value.dateOnly || old.recurrence != value.recurrence)
-        if(changed)legacyCompletionDay(old!!)?.let {insertCompletion(ReminderCompletionEntity(old.id,old.revision,it,requireNotNull(old.completedAtMillis)))}
+        val legacy = if (changed) legacyCompletionDay(old)?.let {
+            ReminderCompletionEntity(old.id, old.revision, it, requireNotNull(old.completedAtMillis))
+        } else null
+        val insertedLegacy = legacy?.let { insertCompletion(it) != -1L } == true
         val saved = value.copy(revision = if (changed) Math.addExact(old!!.revision,1) else old?.revision ?: 0,
             completedAtMillis = if(value.recurrence.frequency!=null){if(changed)null else old?.completedAtMillis}else old?.takeIf{it.recurrence.frequency==null}?.completedAtMillis)
         if (create) insertReminder(saved) else check(updateReminder(saved)==1)
         if(saved.dueAtMillis==null) clearAlerts("REMINDER",saved.id)
+        if (!insertedLegacy) {
+            capturePut(saved, old)
+        } else if (syncBound()) {
+            val series = SyncWire.encode(saved)
+            captureGroup(
+                listOf(putDraft(series, create = false)),
+                listOf(SyncWire.encode(requireNotNull(legacy)), series),
+                listOf(SyncWire.encode(requireNotNull(old))),
+            )
+        }
     }
     @Transaction open suspend fun completeReminder(id: String, revision: Long, day: Long?, complete: Boolean, nowMillis: Long) {
         val value = requireNotNull(reminder(id)) { "Reminder no longer exists" }
         require(value.revision == revision) { "This series changed. Open its current occurrence" }
         if (value.recurrence.frequency == null) {
             require(day==reminderBaseDate(value)?.toEpochDay()) { "This reminder date changed. Open its current occurrence" }
-            check(updateReminder(value.copy(completedAtMillis = if (complete) value.completedAtMillis ?: nowMillis else null))==1)
+            val saved = value.copy(completedAtMillis = if (complete) value.completedAtMillis ?: nowMillis else null)
+            check(updateReminder(saved)==1)
+            capturePut(saved, value)
         } else {
             val base = requireNotNull(reminderBaseDate(value)).toEpochDay()
             require(day != null && calendarDateOnOrAfter(value.recurrence,base,day)==day) { "Choose an occurrence in the current series" }
-            if(!complete && day==legacyCompletionDay(value))check(updateReminder(value.copy(completedAtMillis=null))==1)
-            if (complete) insertCompletion(ReminderCompletionEntity(id,revision,day,nowMillis)) else removeCompletion(id,revision,day)
+            val clearedLegacy = if (!complete && day == legacyCompletionDay(value)) {
+                value.copy(completedAtMillis = null).also { check(updateReminder(it) == 1) }
+            } else null
+            if (complete) {
+                val saved = ReminderCompletionEntity(id, revision, day, nowMillis)
+                if (insertCompletion(saved) != -1L) capturePut(saved, null)
+            } else {
+                val previous = if (syncBound()) completions(id).find {
+                    it.revision == revision && it.occurrenceEpochDay == day
+                } else null
+                removeCompletion(id, revision, day)
+                if (previous != null) {
+                    val record = SyncWire.encode(previous)
+                    captureGroup(
+                        listOf(deleteDraft(record)),
+                        listOfNotNull(clearedLegacy?.let(SyncWire::encode), record.copy(data = null)),
+                        listOf(record, SyncWire.encode(value)),
+                    )
+                } else if (clearedLegacy != null) {
+                    capturePut(clearedLegacy, value)
+                }
+            }
+        }
+    }
+
+    @Transaction open suspend fun deleteEvent(id: String) {
+        val old = event(id)
+        removeEvent(id)
+        captureDelete(old)
+    }
+
+    @Transaction open suspend fun deleteReminder(id: String) {
+        val old = reminder(id)
+        val children = if (old != null && syncBound()) completions(id) else emptyList()
+        removeReminder(id)
+        if (old != null && syncBound()) {
+            val record = SyncWire.encode(old)
+            val records = children.map(SyncWire::encode) + record
+            captureGroup(listOf(deleteDraft(record)), records.map { it.copy(data = null) }, records)
         }
     }
     @Transaction open suspend fun saveAlerts(domain: String, id: String, leads: Set<Int>, minuteOfDay: Int) {

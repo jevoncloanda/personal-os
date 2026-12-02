@@ -30,7 +30,12 @@ class MainActivity : ComponentActivity() {
         record = readTarget(intent)
         widgetDestination = readWidgetDestination(intent)
     }
-    override fun onResume(){super.onResume();lifecycleScope.launch{(application as PersonalOsApplication).alerts.reconcile()}}
+    override fun onResume() {
+        super.onResume()
+        val app = application as PersonalOsApplication
+        lifecycleScope.launch { app.alerts.reconcile() }
+        lifecycleScope.launch { app.syncWork.schedule() }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

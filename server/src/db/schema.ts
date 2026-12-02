@@ -1,0 +1,49 @@
+import { sql } from 'drizzle-orm';
+import {
+  char,
+  check,
+  index,
+  pgEnum,
+  pgTable,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
+
+const instant = (name: string) => timestamp(name, { withTimezone: true, precision: 3 });
+
+export const accountStatus = pgEnum('account_status', ['active', 'disabled']);
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  email: varchar('email', { length: 254 }).notNull().unique(),
+  passwordHash: varchar('password_hash', { length: 255 }).notNull(),
+  status: accountStatus('status').notNull().default('active'),
+  createdAt: instant('created_at').notNull().defaultNow(),
+}, (table) => [
+  check('users_normalized_email', sql`${table.email} = lower(btrim(${table.email}))`),
+]);
+
+export const deviceSessions = pgTable('device_sessions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  deviceName: varchar('device_name', { length: 80 }).notNull(),
+  createdAt: instant('created_at').notNull().defaultNow(),
+  lastUsedAt: instant('last_used_at').notNull().defaultNow(),
+  expiresAt: instant('expires_at').notNull(),
+  revokedAt: instant('revoked_at'),
+}, (table) => [
+  index('device_sessions_owner_active_idx').on(table.userId, table.revokedAt, table.expiresAt),
+  index('device_sessions_expiry_idx').on(table.expiresAt),
+]);
+
+export const refreshTokens = pgTable('refresh_tokens', {
+  digest: char('digest', { length: 64 }).primaryKey(),
+  sessionId: uuid('session_id').notNull().references(() => deviceSessions.id, { onDelete: 'cascade' }),
+  consumedAt: instant('consumed_at'),
+}, (table) => [
+  index('refresh_tokens_session_idx').on(table.sessionId),
+  uniqueIndex('refresh_tokens_current_session_idx').on(table.sessionId)
+    .where(sql`${table.consumedAt} IS NULL`),
+]);

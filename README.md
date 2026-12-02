@@ -51,4 +51,12 @@ Instrumented tests cover navigation, empty rendering and transaction integrity, 
 
 Do not launch or use an emulator during recovery from the reported Windows graphics crash. The existing `start-emulator.ps1` helper is historical and was not used in recovery. No GPU drivers or Windows/device display settings need to be changed.
 
-The project requests no internet permission and has no cloud service, telemetry, login or API key. All Gradle downloads are build-time only. Settings now supports explicit portable backup and validated full-replacement restore through Android's document picker; files are unencrypted and should be stored in trusted locations. Automatic Android backup remains disabled. See [Phase 1.7 recovery contract and evidence](docs/phase-1.7-handover.md).
+Android data and widgets work offline. Settings supports explicit portable backup and validated full-replacement restore through Android's document picker. Files are unencrypted and should be stored in trusted locations. Automatic Android backup remains disabled. See [Phase 1.7 recovery contract and evidence](docs/phase-1.7-handover.md).
+
+Phase 6 is complete. Poros 0.2.1 (versionCode 5) supports optional offline-first
+synchronization in production. The [Poros Cloud server](server/README.md)
+provides identity, device sessions, and the [sync API](docs/phase-6.2-sync.md).
+Android users can review both datasets and explicitly link one under
+**Settings → Poros Cloud → Cloud connection**. The production server and
+local Poros DEV remain independent. See the [activation checklist and
+verification record](docs/phase-6.4c-activation.md).

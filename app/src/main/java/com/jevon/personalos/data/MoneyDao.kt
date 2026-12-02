@@ -1,6 +1,9 @@
 package com.jevon.personalos.data
 
 import androidx.room.*
+import com.jevon.personalos.sync.SyncCaptureDao
+import com.jevon.personalos.sync.SyncWire
+import com.jevon.personalos.sync.putDraft
 import com.jevon.personalos.today.BudgetSummary
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -9,6 +12,10 @@ import java.time.LocalDate
 import java.util.Currency
 
 val accountTypes = listOf("CASH", "BANK", "E_WALLET", "INVESTMENT", "OTHER")
+internal val defaultCategories = listOf("Food", "Transport", "Home", "Health", "Leisure", "Other expense")
+    .mapIndexed { index, name -> CategoryEntity("default-expense-$index", name, "EXPENSE") } +
+    listOf("Salary", "Interest", "Other income")
+        .mapIndexed { index, name -> CategoryEntity("default-income-$index", name, "INCOME") }
 const val DEFAULT_CURRENCY = "IDR"
 
 fun currencyDigits(code: String): Int {
@@ -50,7 +57,7 @@ data class MoneySnapshot(
 )
 
 @Dao
-abstract class MoneyDao {
+abstract class MoneyDao : SyncCaptureDao() {
     @Query("""
         SELECT a.*, COALESCE((SELECT SUM(amountMinor) FROM entries WHERE toAccountId=a.id),0) AS incoming,
             COALESCE((SELECT SUM(amountMinor) FROM entries WHERE fromAccountId=a.id),0) AS outgoing
@@ -66,6 +73,7 @@ abstract class MoneyDao {
     @Query("SELECT * FROM budgets WHERE id=:id") protected abstract suspend fun findBudget(id: String): BudgetEntity?
     @Query("SELECT (SELECT COUNT(*) FROM entries WHERE fromAccountId=:id OR toAccountId=:id)+(SELECT COUNT(*) FROM subscriptions WHERE accountId=:id)") protected abstract suspend fun accountUse(id: String): Int
     @Query("SELECT COUNT(*) FROM subscription_payments WHERE entryId=:id") protected abstract suspend fun paymentUse(id: String): Int
+    internal suspend fun syncEntryIsUnlinked(id: String) = paymentUse(id) == 0
     @Query("SELECT currencyCode,kind,SUM(amountMinor) AS amount FROM entries WHERE kind!='TRANSFER' AND occurredOnEpochDay>=:start AND occurredOnEpochDay<:end GROUP BY currencyCode,kind ORDER BY currencyCode")
     abstract suspend fun totals(start: Long, end: Long): List<CurrencyTotal>
     @Query("SELECT categoryId,currencyCode,SUM(amountMinor) AS amount FROM entries WHERE kind='EXPENSE' AND occurredOnEpochDay>=:start AND occurredOnEpochDay<:end GROUP BY categoryId,currencyCode ORDER BY currencyCode,amount DESC,categoryId")
@@ -94,7 +102,7 @@ abstract class MoneyDao {
     @Query("DELETE FROM entries WHERE id=:id") protected abstract suspend fun removeEntry(id: String)
     @Insert(onConflict = OnConflictStrategy.ABORT) protected abstract suspend fun insertBudget(value: BudgetEntity)
     @Update protected abstract suspend fun updateBudget(value: BudgetEntity): Int
-    @Query("DELETE FROM budgets WHERE id=:id") abstract suspend fun deleteBudget(id: String)
+    @Query("DELETE FROM budgets WHERE id=:id") protected abstract suspend fun removeBudget(id: String)
     @Query("SELECT COUNT(*) FROM budgets WHERE id!=:id AND currencyCode=:currency AND ((categoryId IS NULL AND :category IS NULL) OR categoryId=:category) AND startEpochDay<:end AND endExclusiveEpochDay>:start")
     protected abstract suspend fun budgetConflicts(id: String, currency: String, category: String?, start: Long, end: Long): Int
     @Query("SELECT currencyCode,kind,SUM(amountMinor) AS amount FROM entries GROUP BY currencyCode,kind") protected abstract suspend fun checkedTotals(): List<CurrencyTotal>
@@ -107,31 +115,36 @@ abstract class MoneyDao {
         require(value.id.isNotBlank() && value.name.isNotBlank()) { "Account name is required" }
         currencyDigits(value.currencyCode)
         require(value.type in accountTypes) { "Choose an account type" }
-        if (create) insertAccount(value) else {
-            val old = requireNotNull(findAccount(value.id)) { "Account no longer exists" }
+        val old = if (create) null else requireNotNull(findAccount(value.id)) { "Account no longer exists" }
+        if (old == null) insertAccount(value) else {
             require(old.currencyCode == value.currencyCode || accountUse(value.id) == 0) { "Currency cannot change after transactions exist" }
             check(updateAccount(value) == 1)
         }
         checkArithmetic()
+        capturePut(value, old)
     }
 
     @Transaction
     open suspend fun saveCategory(value: CategoryEntity, create: Boolean) {
         require(value.id.isNotBlank() && value.name.isNotBlank()) { "Category name is required" }
         require(value.kind == null || value.kind in listOf("EXPENSE", "INCOME"))
-        if (create) insertCategory(value) else {
-            val old = requireNotNull(findCategory(value.id)) { "Category no longer exists" }
+        val old = if (create) null else requireNotNull(findCategory(value.id)) { "Category no longer exists" }
+        if (old == null) insertCategory(value) else {
             require(old.kind == value.kind) { "Category type cannot change; create another category" }
             check(updateCategory(value) == 1)
         }
+        capturePut(value, old)
     }
 
     @Transaction
     open suspend fun ensureDefaultCategories() {
         // Only initialize an entirely empty catalog; never reseed an edited/archived catalog.
-        if (categories().isEmpty()) {
-            listOf("Food", "Transport", "Home", "Health", "Leisure", "Other expense").forEachIndexed { i, name -> insertCategory(CategoryEntity("default-expense-$i", name, "EXPENSE")) }
-            listOf("Salary", "Interest", "Other income").forEachIndexed { i, name -> insertCategory(CategoryEntity("default-income-$i", name, "INCOME")) }
+        if (categories().isEmpty() && !downloadingInitialData()) {
+            defaultCategories.forEach { insertCategory(it) }
+            if (syncBound()) {
+                val records = defaultCategories.map(SyncWire::encode)
+                captureGroup(records.map { putDraft(it, create = true) }, records)
+            }
         }
     }
 
@@ -160,14 +173,31 @@ abstract class MoneyDao {
 
     @Transaction
     open suspend fun saveEntry(entry: EntryEntity, create: Boolean) {
+        val (old, bookkeeping) = writeEntry(entry, create)
+        if (bookkeeping == null) {
+            capturePut(entry, old)
+        } else if (syncBound()) {
+            val account = SyncWire.encode(bookkeeping)
+            val record = SyncWire.encode(entry)
+            captureGroup(
+                listOf(putDraft(account, create = true), putDraft(record, create)),
+                listOf(account, record), listOfNotNull(old?.let(SyncWire::encode)),
+            )
+        }
+    }
+
+    // Subscription compound operations reuse this validation and write, then capture their own group.
+    protected suspend fun writeEntry(entry: EntryEntity, create: Boolean): Pair<EntryEntity?, AccountEntity?> {
         val old = if (create) null else requireNotNull(findEntry(entry.id)) { "Transaction no longer exists" }
         require(old == null || paymentUse(entry.id) == 0) { "Linked subscription payment. Open Subscriptions → payment history to correct it" }
+        var bookkeeping: AccountEntity? = null
         if (entry.kind == EntryKind.EXPENSE && isBudgetAccountId(entry.fromAccountId, entry.currencyCode)) {
             currencyDigits(entry.currencyCode)
             val id = budgetAccountId(entry.currencyCode)
             val account = findAccount(id)
             if (account == null) {
-                insertAccount(AccountEntity(id, BUDGET_ONLY_LABEL, entry.currencyCode, notes = BUDGET_ACCOUNT_MARKER))
+                bookkeeping = AccountEntity(id, BUDGET_ONLY_LABEL, entry.currencyCode, notes = BUDGET_ACCOUNT_MARKER)
+                insertAccount(bookkeeping)
             } else {
                 require(account.isBudgetOnly) { "Budget-only account conflicts with an existing account" }
             }
@@ -175,16 +205,23 @@ abstract class MoneyDao {
         validateEntry(entry, old)
         if (create) insertEntry(entry) else check(updateEntry(entry) == 1)
         checkArithmetic()
+        return old to bookkeeping
     }
 
     @Transaction
     open suspend fun deleteEntry(id: String) {
-        require(paymentUse(id) == 0) { "Linked subscription payment. Correct it in Subscriptions; canceling a plan preserves paid expenses" }
-        removeEntry(id)
-        checkArithmetic()
+        captureDelete(writeEntryDeletion(id))
     }
 
-    private suspend fun checkArithmetic() {
+    protected suspend fun writeEntryDeletion(id: String): EntryEntity? {
+        require(paymentUse(id) == 0) { "Linked subscription payment. Correct it in Subscriptions; canceling a plan preserves paid expenses" }
+        val old = findEntry(id)
+        removeEntry(id)
+        checkArithmetic()
+        return old
+    }
+
+    internal suspend fun checkArithmetic() {
         // SQLite SUM raises on overflow; never use TOTAL (floating point). Any failure rolls back the write.
         checkedTotals()
         balances().forEach { it.balance }
@@ -206,5 +243,13 @@ abstract class MoneyDao {
         }
         require(budgetConflicts(value.id, value.currencyCode, value.categoryId, value.startEpochDay, value.endExclusiveEpochDay) == 0) { "An overlapping budget already exists for this currency and category" }
         if (create) insertBudget(value) else check(updateBudget(value) == 1) { "Budget no longer exists" }
+        capturePut(value, existing)
+    }
+
+    @Transaction
+    open suspend fun deleteBudget(id: String) {
+        val old = findBudget(id)
+        removeBudget(id)
+        captureDelete(old)
     }
 }

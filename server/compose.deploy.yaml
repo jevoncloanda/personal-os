@@ -1,0 +1,95 @@
+name: poros-cloud
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 384m
+    shm_size: 96m
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=30"]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=trust
+    secrets: [postgres_admin, prod_api_password, prod_migrate_password]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./deploy/10-poros.sh:/docker-entrypoint-initdb.d/10-poros.sh:ro
+    networks: [prod-db]
+    healthcheck:
+      test: ["CMD-SHELL", "test -f \"$$PGDATA/.poros-initialized\" && pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api-prod:
+    image: ${PROD_IMAGE:?Set PROD_IMAGE}
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    read_only: true
+    cpus: 0.5
+    mem_limit: 256m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3026"
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=144
+      ALLOW_REGISTRATION: "false"
+      PUBLIC_API_ORIGIN: ${PROD_PUBLIC_API_ORIGIN:?Set the production HTTPS origin}
+      TRUSTED_PROXY_IP: ${PROD_TRUSTED_PROXY_IP:?Set the production proxy IPv4 address}
+      DATABASE_URL: postgresql://poros_prod_api@postgres:5432/poros_cloud_prod
+      DATABASE_PASSWORD_FILE: /run/secrets/database_password
+      ACCESS_TOKEN_SECRET_FILE: /run/secrets/access_token_secret
+    secrets:
+      - source: prod_api_password
+        target: database_password
+      - source: prod_signing_key
+        target: access_token_secret
+    networks:
+      prod-db:
+      prod-proxy:
+        ipv4_address: ${PROD_API_IP:?Reserve the production API address}
+
+  migrate-prod:
+    image: ${PROD_IMAGE:?Set PROD_IMAGE}
+    profiles: [maintenance]
+    command: ["node", "dist/migrate.js"]
+    read_only: true
+    cpus: 0.5
+    mem_limit: 256m
+    healthcheck:
+      disable: true
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://poros_prod_migrate@postgres:5432/poros_cloud_prod
+      DATABASE_PASSWORD_FILE: /run/secrets/database_password
+    secrets:
+      - source: prod_migrate_password
+        target: database_password
+    networks: [prod-db]
+
+secrets:
+  postgres_admin:
+    file: ${POROS_SECRETS_DIR:?Set POROS_SECRETS_DIR}/postgres-admin
+  prod_api_password:
+    file: ${POROS_SECRETS_DIR:?Set POROS_SECRETS_DIR}/prod-api-db
+  prod_migrate_password:
+    file: ${POROS_SECRETS_DIR:?Set POROS_SECRETS_DIR}/prod-migrate-db
+  prod_signing_key:
+    file: ${POROS_SECRETS_DIR:?Set POROS_SECRETS_DIR}/prod-signing
+
+networks:
+  prod-db:
+    internal: true
+  prod-proxy:
+    ipam:
+      config:
+        - subnet: ${PROD_PROXY_SUBNET:?Reserve a production proxy subnet}
+          gateway: ${PROD_TRUSTED_PROXY_IP:?Set the production proxy IPv4 address}
+
+volumes:
+  postgres-data:

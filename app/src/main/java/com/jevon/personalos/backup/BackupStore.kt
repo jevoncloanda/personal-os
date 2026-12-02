@@ -5,6 +5,9 @@ import com.jevon.personalos.data.PersonalDatabase
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
+internal const val LINKED_RESTORE_MESSAGE =
+    "This dataset is linked to Poros Cloud. Export a backup here and restore it on an unlinked installation."
+
 internal class BackupStore(private val database: PersonalDatabase) {
     suspend fun snapshot(): BackupData = database.withTransaction {
         val dao = database.backupDao()
@@ -17,6 +20,9 @@ internal class BackupStore(private val database: PersonalDatabase) {
         prepared.data.validate()
         database.withTransaction {
             currentCoroutineContext().ensureActive()
+            require(!database.syncDao().syncBound()) {
+                LINKED_RESTORE_MESSAGE
+            }
             val dao = database.backupDao()
             dao.clearAlertRuntime(); dao.clearAlerts(); dao.clearCompletions(); dao.clearPayments(); dao.clearEntries(); dao.clearBudgets(); dao.clearSubscriptions()
             dao.clearAccounts(); dao.clearCategories(); dao.clearEvents(); dao.clearReminders(); dao.clearLibrary()
