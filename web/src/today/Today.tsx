@@ -1,13 +1,19 @@
-import { ArrowUpRight, Bell, CalendarDays, CalendarRange, ReceiptText, RefreshCw, Wallet } from 'lucide-react';
+import { ArrowUpRight, Bell, CalendarDays, CalendarRange, CircleCheck, ReceiptText, RefreshCw, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import type { categorySpending } from '../domain/money';
+import type { ScheduleItem } from '../domain/schedule';
+import { SpendingBreakdown } from '../domain/SpendingBreakdown';
 
 export interface TodayData {
   budget: {
     month: string; remaining: string; spent: string; limit: string; currency: string; percent: number;
+    over: boolean; dailyAverage: string; daysLeft: number;
   } | null;
+  currency: string;
+  categoryTotals: ReturnType<typeof categorySpending>;
   expenses: { id: string; title: string; category?: string; date: string; amount: string }[];
-  todayItems: { id: string; kind: string; title: string; detail: string }[];
+  todayItems: { id: string; kind: string; title: string; detail: string; reminder?: ScheduleItem }[];
   upcoming: { id: string; date: string; day: string; month: string; title: string; detail: string }[];
   renewals: { id: string; title: string; detail: string; amount: string }[];
 }
@@ -40,7 +46,10 @@ function SectionLink({ to, children }: { to: string; children: string }) {
   );
 }
 
-export function Today({ data }: { data: TodayData }) {
+export function Today({ data, completeReminder }: {
+  data: TodayData;
+  completeReminder?: (item: ScheduleItem) => void;
+}) {
   const { budget, expenses, todayItems, upcoming, renewals } = data;
   return (
     <div className="today-grid">
@@ -50,8 +59,8 @@ export function Today({ data }: { data: TodayData }) {
             {budget && <span className="panel-caption">{budget.month}</span>}
           </PanelHeading>
           {budget ? <>
-          <div className="budget-total">
-            <p>Remaining budget</p>
+          <div className="budget-total" data-over={budget.over}>
+            <p>{budget.over ? 'Over budget' : 'Remaining budget'}</p>
             <strong>{budget.remaining}</strong>
           </div>
           <div className="budget-track">
@@ -61,7 +70,7 @@ export function Today({ data }: { data: TodayData }) {
             </div>
             <progress aria-label="Monthly budget used" value={Math.min(budget.percent, 100)} max={100} />
           </div>
-          <dl className="budget-details">
+          <dl className="budget-details budget-metrics">
             <div>
               <dt>Spent</dt>
               <dd>{budget.spent}</dd>
@@ -70,8 +79,24 @@ export function Today({ data }: { data: TodayData }) {
               <dt>Budget limit</dt>
               <dd>{budget.limit}</dd>
             </div>
+            <div>
+              <dt>Daily average through today</dt>
+              <dd>{budget.dailyAverage}</dd>
+            </div>
+            <div>
+              <dt>Days left after today</dt>
+              <dd>{budget.daysLeft}</dd>
+            </div>
           </dl>
           </> : <p className="domain-empty">No monthly budget in the selected currency. <SectionLink to="money">Open Money</SectionLink></p>}
+          {data.categoryTotals.length > 0 && (
+            <div className="today-category-summary">
+              <div className="flex flex-wrap justify-between gap-2">
+                <h3>Top categories this month</h3><SectionLink to="money">All spending</SectionLink>
+              </div>
+              <SpendingBreakdown rows={data.categoryTotals} currency={data.currency} />
+            </div>
+          )}
         </section>
 
         <section className="panel expenses-panel" aria-labelledby="expense-title">
@@ -101,7 +126,9 @@ export function Today({ data }: { data: TodayData }) {
 
       <div className="today-column">
         <section className="panel dated-panel" aria-labelledby="today-title">
-          <PanelHeading id="today-title" title="Today's agenda" icon={CalendarDays} />
+          <PanelHeading id="today-title" title="Today's agenda" icon={CalendarDays}>
+            <SectionLink to="schedule">Schedule</SectionLink>
+          </PanelHeading>
           {todayItems.length === 0 && <p className="domain-empty">No events or reminders today.</p>}
           <ul className="event-list">
             {todayItems.map((item) => {
@@ -114,6 +141,13 @@ export function Today({ data }: { data: TodayData }) {
                     <strong>{item.title}</strong>
                     <span>{item.kind} · {item.detail}</span>
                   </div>
+                  {item.reminder && (
+                    <button className="icon-button ms-auto" disabled={!completeReminder}
+                      aria-label={`Complete ${item.title}`} title="Complete reminder"
+                      onClick={() => completeReminder?.(item.reminder!)}>
+                      <CircleCheck aria-hidden="true" />
+                    </button>
+                  )}
                 </li>
               );
             })}

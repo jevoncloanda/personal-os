@@ -66,8 +66,11 @@ Glassline Today.
 
 ## Poros Web
 
-Poros Web is a separate pnpm app for Today, Money, Schedule, Subscriptions,
-Library, and Settings. Signed-out visits open the sign-in screen.
+[Poros Web](https://poros.jevoncl.com) is live. Sign in with your existing
+Poros Cloud account, or install the site as an app from Chrome or Edge.
+Today, Money, Schedule, Subscriptions, and Library use the existing sync
+service. Settings manages connected devices, calendar subscriptions, and
+appearance. Web editing requires an active connection.
 
 1. Start the [local DEV API](server/README.md#local-development) with Node 26 and
    set `BROWSER_ORIGIN=http://127.0.0.1:5173` in `server/.env`. Use a local
@@ -78,4 +81,4 @@ Library, and Settings. Signed-out visits open the sign-in screen.
    and restart the DEV API.
 
 Run `pnpm --dir web build` to produce the installable static app in `web/dist/`.
-[Architecture](docs/architecture.md#poros-web) · [Deployment preparation](docs/phase-6.4b-production.md#poros-web-deployment-preparation)
+[Architecture](docs/architecture.md#poros-web) · [Production deployment](docs/phase-6.4b-production.md#p0710-production-rollout)

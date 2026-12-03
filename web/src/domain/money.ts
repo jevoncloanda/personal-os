@@ -61,14 +61,44 @@ export function budgetSpent(
   budget: RecordTypes['budgets'],
   entries: SyncedRecord<'entries'>[],
 ) {
-  return entries.reduce((total, { data: entry }) => (
-    entry.kind === 'EXPENSE' && entry.currencyCode === budget.currencyCode &&
-    entry.occurredOnEpochDay >= budget.startEpochDay &&
-    entry.occurredOnEpochDay < budget.endExclusiveEpochDay &&
-    (budget.categoryId === null || entry.categoryId === budget.categoryId)
-      ? total + BigInt(entry.amountMinor)
-      : total
-  ), 0n);
+  return sumExpenses(periodExpenses(entries, budget.currencyCode, budget.startEpochDay,
+    budget.endExclusiveEpochDay).filter(({ data }) => budget.categoryId === null ||
+      data.categoryId === budget.categoryId));
+}
+
+export function periodExpenses(entries: SyncedRecord<'entries'>[], currency: string, start: number, end: number) {
+  return entries.filter(({ data }) => data.kind === 'EXPENSE' && data.currencyCode === currency &&
+    data.occurredOnEpochDay >= start && data.occurredOnEpochDay < end);
+}
+
+export function sumExpenses(entries: SyncedRecord<'entries'>[]) {
+  return entries.reduce((total, { data }) => total + BigInt(data.amountMinor), 0n);
+}
+
+export function monthlyBudget(budgets: SyncedRecord<'budgets'>[], currency: string, start: number, end: number) {
+  return budgets.filter(({ data }) => data.currencyCode === currency && data.categoryId === null &&
+    data.startEpochDay === start && data.endExclusiveEpochDay === end)
+    .sort((left, right) => left.id.localeCompare(right.id))[0];
+}
+
+export function spendingPercent(amount: bigint, total: bigint) {
+  return total > 0n ? Number((amount * 1000n + total / 2n) / total) / 10 : 0;
+}
+
+export function categorySpending(
+  entries: SyncedRecord<'entries'>[],
+  categories: ReadonlyMap<string, string>,
+) {
+  const amounts = new Map<string | null, bigint>();
+  for (const { data } of entries) {
+    amounts.set(data.categoryId, (amounts.get(data.categoryId) ?? 0n) + BigInt(data.amountMinor));
+  }
+  const total = sumExpenses(entries);
+  return [...amounts.entries()].map(([id, amount]) => ({
+    id, amount, name: id === null ? 'Uncategorized' : categories.get(id) ?? 'Unknown category',
+    percent: spendingPercent(amount, total),
+  })).sort((left, right) => left.amount === right.amount ? left.name.localeCompare(right.name)
+    : left.amount > right.amount ? -1 : 1);
 }
 
 export function budgetAccountId(currency: string) {

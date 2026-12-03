@@ -246,3 +246,49 @@ ssh -t cloudra-vps01 "cd ~/poros-cloud && sudo sh releases/p07.8-20261203-1/poro
 The previous P07.7 release remains available for a static rollback. Existing
 tabs and installed app windows may continue to use the old service worker
 until all Poros windows are closed.
+
+### P07.9 deployment preparation
+
+Calendar Settings uses the existing owner-scoped endpoints. Browser responses
+now include the configured calendar feed origin so the web app can copy the
+existing Android-hosted URL. The Android response shape and calendar feed
+remain compatible. The production Caddy routes and cache bypass already cover
+these requests. No PostgreSQL migration is required.
+
+After approval, ship a new immutable API image first using the protected
+backup and API-only replacement procedure above. Keep the existing production
+calendar key and browser origin. Then stage the verified web build in a new
+versioned directory and atomically switch the static release pointer as in
+P07.8. Smoke-test with disposable data. A rollback can restore the previous
+static pointer and API image against the current schema.
+
+### P07.10 production rollout
+
+The production API uses `poros-cloud:7.10-web-20261203-1`. The protected
+pre-rollout dump `backups/poros-prod-20261203T131550Z-LRirF2.dump` passed the
+archive catalog check. The new image matches the existing migration level.
+Only the API image pin changed. A disposable Android session, browser session,
+synced event, and calendar URL all survived the image replacement. The
+disposable account and records were removed after verification.
+
+The static release `p07.10-20261203-1` is active and approved. The public
+site served the expected release on 3 December 2026. A disposable browser
+session verified responsive Money, synced budget and expense data, and the
+Month and Week views. Calendar Settings returned an uncached response from
+the web API and copied the exact URL hosted by the Android API. Opening
+Settings and copying sent only a read request and preserved the URL.
+
+Android bearer push and pull succeeded, the disposable iCalendar feed
+returned the seeded event, and Baso returned HTTP 200. The disposable
+account and its records were removed. Personal account and calendar records
+were outside the verification scope.
+
+```sh
+ssh -t cloudra-vps01 "cd ~/poros-cloud && sudo sh releases/p07.10-20261203-1/activate-web-p0710.sh"
+```
+
+The prior web release is `/srv/poros-web/releases/p07.8-20261203-1`.
+For rollback, atomically switch the static pointer back to that directory,
+then restore `releases/p07.10-20261203-1/env.before` and recreate only
+`api-prod` with the previous image pin. Both API versions use the same
+database schema.

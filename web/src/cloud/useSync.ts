@@ -10,6 +10,8 @@ export function useSync(sessionId: string | undefined, revalidate: Revalidate) {
   const [status, setStatus] = useState<'Loading' | 'Synced' | 'Needs attention'>('Loading');
   const [notice, setNotice] = useState('');
   const [retryable, setRetryable] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const cursor = useRef(emptySnapshot);
   const lifetime = useRef<AbortController>(null);
   const pulling = useRef<Promise<void>>(null);
@@ -20,11 +22,13 @@ export function useSync(sessionId: string | undefined, revalidate: Revalidate) {
     if (pulling.current) return pulling.current;
     const signal = lifetime.current?.signal;
     if (!sessionId || !signal || signal.aborted) return;
+    setRefreshing(true);
     const request = pullSnapshot(cursor.current, sessionId, revalidate, signal)
       .then((next) => {
         if (signal.aborted) return;
         cursor.current = next;
         setSnapshot(next);
+        setLastSyncedAt(Date.now());
         setStatus('Synced');
       })
       .catch(() => {
@@ -32,7 +36,10 @@ export function useSync(sessionId: string | undefined, revalidate: Revalidate) {
         setStatus('Needs attention');
       })
       .finally(() => {
-        if (pulling.current === request) pulling.current = null;
+        if (pulling.current === request) {
+          pulling.current = null;
+          setRefreshing(false);
+        }
       });
     pulling.current = request;
     return request;
@@ -100,7 +107,7 @@ export function useSync(sessionId: string | undefined, revalidate: Revalidate) {
   }
 
   return {
-    snapshot, status, notice, retryable, refresh, retry, save,
+    snapshot, status, notice, retryable, refresh, retry, save, lastSyncedAt, refreshing,
     hasSnapshot: snapshot !== emptySnapshot,
   };
 }

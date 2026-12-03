@@ -1,6 +1,6 @@
 import { recordsOf, type Snapshot } from '../cloud/sync';
 import { dateInput, epochDay, formatDay, monthBounds } from '../domain/dates';
-import { budgetSpent, money } from '../domain/money';
+import { categorySpending, money, monthlyBudget, periodExpenses, spendingPercent, sumExpenses } from '../domain/money';
 import { scheduleItems } from '../domain/schedule';
 import { unpaidRenewals } from '../domain/subscriptions';
 import type { TodayData } from './Today';
@@ -9,25 +9,31 @@ export function projectToday(snapshot: Snapshot, currency: string, date: string)
   const { start, end } = monthBounds(date.slice(0, 7));
   const today = epochDay(date);
   const entries = recordsOf(snapshot, 'entries');
-  const selected = recordsOf(snapshot, 'budgets').filter(({ data }) => (
-    data.currencyCode === currency && data.categoryId === null &&
-    data.startEpochDay === start && data.endExclusiveEpochDay === end
-  )).sort((a, b) => a.id.localeCompare(b.id))[0];
-  const spent = selected ? budgetSpent(selected.data, entries) : 0n;
+  const selected = monthlyBudget(recordsOf(snapshot, 'budgets'), currency, start, end);
+  const spend = periodExpenses(entries, currency, start, end);
+  const spent = sumExpenses(spend);
   const limit = selected ? BigInt(selected.data.limitMinor) : 0n;
   const categories = new Map(recordsOf(snapshot, 'categories').map(({ id, data }) => [id, data.name]));
+  const elapsed = BigInt(today - start + 1);
+  const spentThroughToday = sumExpenses(periodExpenses(spend, currency, start, today + 1));
+  const remaining = limit - spent;
   const renewals = unpaidRenewals(snapshot, today, today + 8);
   const items = scheduleItems(snapshot, today, today + 8).filter((item) => !item.complete);
 
   return {
     budget: selected && limit > 0n ? {
       month: formatDay(start, { month: 'long', year: 'numeric' }),
-      remaining: money(limit - spent, currency),
+      remaining: money(remaining < 0n ? -remaining : remaining, currency),
+      over: remaining < 0n,
       spent: money(spent, currency),
       limit: money(limit, currency),
       currency,
-      percent: Number((spent * 100n + limit / 2n) / limit),
+      percent: spendingPercent(spent, limit),
+      dailyAverage: money((spentThroughToday + elapsed / 2n) / elapsed, currency),
+      daysLeft: end - today - 1,
     } : null,
+    categoryTotals: categorySpending(spend, categories).slice(0, 3),
+    currency,
     expenses: entries.filter(({ data }) => (
       data.kind === 'EXPENSE' && data.currencyCode === currency && data.occurredOnEpochDay <= today
     )).sort((a, b) => b.data.occurredOnEpochDay - a.data.occurredOnEpochDay ||
@@ -39,6 +45,7 @@ export function projectToday(snapshot: Snapshot, currency: string, date: string)
     todayItems: items.filter((item) => item.day === today).slice(0, 6).map((item) => ({
       id: item.key, title: item.title, detail: item.detail,
       kind: item.record.kind === 'events' ? 'Event' : 'Reminder',
+      reminder: item.record.kind === 'reminders' ? item : undefined,
     })),
     upcoming: items.flatMap((item) => item.day !== null && item.day > today ? [{
       id: item.key, title: item.title, detail: item.detail, date: dateInput(item.day),

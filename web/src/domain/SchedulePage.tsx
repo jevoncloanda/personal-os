@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useRef, useState } from 'react';
 import type { RecordTypes, Recurrence, SyncedRecord } from '../cloud/sync';
 import type { CloudData } from '../cloud/useSync';
-import { dateInput, epochDay, formatDay, localDate, monthBounds } from './dates';
+import { dateInput, epochDay, formatDay, localDate, monthBounds, shiftMonth, weekStart } from './dates';
+import { MonthCalendar, WeekCalendar } from './CalendarViews';
 import { Editor, field } from './Editor';
 import {
   localDay, readRecurrence, recurrenceChanged, scheduleFields, scheduleInstant,
@@ -12,21 +14,55 @@ type Selection =
   | { kind: 'events'; current?: SyncedRecord<'events'> }
   | { kind: 'reminders'; current?: SyncedRecord<'reminders'> };
 
+type CalendarMode = 'month' | 'week' | 'agenda';
+
+function initialMode(): CalendarMode {
+  const saved = localStorage.getItem('poros-schedule-view');
+  if (saved === 'month' || saved === 'week' || saved === 'agenda') return saved;
+  return matchMedia('(min-width: 54rem)').matches ? 'month' : 'agenda';
+}
+
 export function SchedulePage({ cloud }: { cloud: CloudData }) {
   const [date, setDate] = useState(localDate);
-  const [mode, setMode] = useState<'week' | 'month'>('week');
+  const [mode, setMode] = useState(initialMode);
   const [editor, setEditor] = useState<Selection | null>(null);
+  const detail = useRef<HTMLHeadingElement>(null);
   const selected = epochDay(date);
   const today = epochDay(localDate());
-  const { start, end } = mode === 'week' ? { start: selected, end: selected + 7 } : monthBounds(date.slice(0, 7));
+  const month = monthBounds(date.slice(0, 7));
+  const start = mode === 'agenda' ? selected : weekStart(mode === 'month' ? month.start : selected);
+  const end = mode === 'month' ? weekStart(month.end - 1) + 7 : start + 7;
   const agenda = scheduleItems(cloud.snapshot, start, end);
-  const overdue = selected === today && mode === 'week'
+  const overdue = selected === today && mode === 'agenda'
     ? scheduleItems(cloud.snapshot, today - 30, today).filter((item) => (
       item.day !== null && item.record.kind === 'reminders' && !item.complete
     )).slice(-12) : [];
   const dated = agenda.filter((item) => item.day !== null);
   const undated = agenda.filter((item) => item.day === null);
   const blocked = cloud.status !== 'Synced' || cloud.retryable;
+  const grouped = new Map<number, ScheduleItem[]>();
+  for (const item of dated) {
+    if (item.day === null) continue;
+    if (!grouped.has(item.day)) grouped.set(item.day, []);
+    grouped.get(item.day)!.push(item);
+  }
+  const periodLabel = mode === 'month' ? formatDay(month.start, { month: 'long', year: 'numeric' })
+    : `${formatDay(start)} – ${formatDay(end - 1)}`;
+
+  function edit(item: ScheduleItem) {
+    setEditor(item.record.kind === 'events' ? { kind: 'events', current: item.record }
+      : { kind: 'reminders', current: item.record });
+  }
+
+  function select(day: number) {
+    setDate(dateInput(day));
+    requestAnimationFrame(() => detail.current?.focus());
+  }
+
+  function step(direction: number) {
+    setDate(mode === 'month' ? `${shiftMonth(date.slice(0, 7), direction)}-01`
+      : dateInput(selected + 7 * direction));
+  }
 
   function rows(items: ScheduleItem[]) {
     return items.map((item) => (
@@ -46,9 +82,7 @@ export function SchedulePage({ cloud }: { cloud: CloudData }) {
             </button>
           )}
           <button className="secondary-button" aria-label={`Edit ${item.title}`} disabled={blocked}
-            onClick={() => setEditor(item.record.kind === 'events'
-              ? { kind: 'events', current: item.record }
-              : { kind: 'reminders', current: item.record })}>Edit</button>
+            onClick={() => edit(item)}>Edit</button>
         </div>
       </li>
     ));
@@ -57,15 +91,27 @@ export function SchedulePage({ cloud }: { cloud: CloudData }) {
   return (
     <div className="domain-stack">
       <div className="domain-toolbar schedule-toolbar">
-        <label>Date<input type="date" value={date} onChange={(event) => {
-          if (event.target.value) setDate(event.target.value);
-        }} /></label>
-        <label>View<select value={mode} onChange={(event) => setMode(event.target.value === 'month' ? 'month' : 'week')}>
-          <option value="week">Seven-day agenda</option>
-          <option value="month">Month agenda</option>
-        </select></label>
+        <div className="flex items-center gap-2">
+          <button className="icon-button" aria-label="Previous period" onClick={() => step(-1)}><ChevronLeft /></button>
+          <button className="icon-button" aria-label="Next period" onClick={() => step(1)}><ChevronRight /></button>
+          <h2>{periodLabel}</h2>
+        </div>
         <button className="secondary-button" onClick={() => setDate(localDate())}>Today</button>
+        {mode === 'agenda' && (
+          <label>Date<input type="date" value={date} onChange={(event) => {
+            if (event.target.value) setDate(event.target.value);
+          }} /></label>
+        )}
         <div className="ms-auto flex flex-wrap gap-3">
+          <label>View<select aria-label="Calendar view" value={mode} onChange={(event) => {
+            const next = event.target.value as CalendarMode;
+            setMode(next);
+            localStorage.setItem('poros-schedule-view', next);
+          }}>
+            <option value="month">Month</option>
+            <option value="week">Week</option>
+            <option value="agenda">Agenda</option>
+          </select></label>
           <button className="primary-button" onClick={() => setEditor({ kind: 'events' })} disabled={blocked}>
             New event
           </button>
@@ -74,18 +120,44 @@ export function SchedulePage({ cloud }: { cloud: CloudData }) {
           </button>
         </div>
       </div>
+      {mode === 'month' && <MonthCalendar start={start} end={end} monthStart={month.start}
+        monthEnd={month.end} selected={selected} today={today} items={dated} select={select} edit={edit} />}
+      {mode === 'week' && <WeekCalendar start={start} today={today} items={dated} select={select} edit={edit} />}
       {overdue.length > 0 && (
         <section className="panel domain-list">
           <header className="domain-heading"><h2>Overdue reminders</h2></header>
           <ul>{rows(overdue)}</ul>
         </section>
       )}
-      <section className="panel domain-list">
-        <header className="domain-heading">
-          <h2>{formatDay(start)}–{formatDay(end - 1)}</h2>
-        </header>
-        {dated.length ? <ul>{rows(dated)}</ul> : <p className="domain-empty">No events or reminders in this range.</p>}
-      </section>
+      {mode === 'agenda' ? (
+        <section className="panel domain-list" aria-label="Agenda">
+          {!grouped.size && <p className="domain-empty">No events or reminders in this range.</p>}
+          {[...grouped.entries()].map(([day, items]) => (
+            <div key={day}>
+              <header className="domain-heading"><h2>{formatDay(day, {
+                weekday: 'long', month: 'long', day: 'numeric',
+              })}</h2></header>
+              <ul>{rows(items)}</ul>
+            </div>
+          ))}
+        </section>
+      ) : (
+        <section className="panel domain-list">
+          <header className="domain-heading">
+            <h2 ref={detail} tabIndex={-1}>{formatDay(selected, {
+              weekday: 'long', month: 'long', day: 'numeric',
+            })}</h2>
+            <div className="flex flex-wrap gap-2">
+              <button className="secondary-button" disabled={blocked} onClick={() => setEditor({ kind: 'events' })}>Add event</button>
+              <button className="secondary-button" disabled={blocked} onClick={() => setEditor({ kind: 'reminders' })}>Add reminder</button>
+            </div>
+          </header>
+          {dated.some(({ timing }) => timing && timing.firstDay <= selected && timing.endDay > selected)
+            ? <ul>{rows(dated.filter(({ timing }) => timing && timing.firstDay <= selected &&
+              timing.endDay > selected).map((item) => ({ ...item, day: selected })))}</ul>
+            : <p className="domain-empty">No events or reminders on this date.</p>}
+        </section>
+      )}
       {undated.length > 0 && (
         <section className="panel domain-list">
           <header className="domain-heading"><h2>Undated reminders</h2></header>

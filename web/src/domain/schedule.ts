@@ -102,6 +102,12 @@ export interface ScheduleItem {
   title: string;
   detail: string;
   complete: boolean;
+  timing?: {
+    firstDay: number;
+    endDay: number;
+    startsAt?: number;
+    endsAt?: number;
+  };
   record: SyncedRecord<'events'> | SyncedRecord<'reminders'>;
 }
 
@@ -127,6 +133,7 @@ export function scheduleItems(snapshot: Snapshot, from: number, until: number) {
       let displayDay = day;
       let detail = 'All day';
       let order = 0;
+      let timing: ScheduleItem['timing'] = { firstDay: day, endDay: day + span };
       if (event.allDay) {
         if (day >= until || day + span <= from) continue;
         if (span > 1) detail = `All day · Ends ${dateInput(day + span - 1)}`;
@@ -139,6 +146,7 @@ export function scheduleItems(snapshot: Snapshot, from: number, until: number) {
         if (startsAt >= windowEnd || endsAt <= windowStart) continue;
         displayDay = localDay(startsAt);
         order = startsAt;
+        timing = { firstDay: displayDay, endDay: localDay(endsAt - 1) + 1, startsAt, endsAt };
         detail = `${timeLabel.format(startsAt)}–${timeLabel.format(endsAt)}`;
       }
       items.push({
@@ -146,6 +154,7 @@ export function scheduleItems(snapshot: Snapshot, from: number, until: number) {
         day: Math.max(from, displayDay),
         nominal: day,
         order,
+        timing,
         title: event.title,
         detail: event.location ? `${detail} · ${event.location}` : detail,
         complete: false,
@@ -176,6 +185,7 @@ export function scheduleItems(snapshot: Snapshot, from: number, until: number) {
       items.push({
         key: `reminder:${id}`, day: displayDay, nominal: day,
         order: reminder.dateOnly ? 0 : instant, title: reminder.title,
+        timing: { firstDay: displayDay, endDay: displayDay + 1, startsAt: reminder.dateOnly ? undefined : instant },
         detail: reminder.dateOnly ? 'Date only' : timeLabel.format(instant),
         complete: day === legacy || completed.has(id), record,
       });

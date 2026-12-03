@@ -22,6 +22,17 @@ export function monthBounds(month: string) {
   return { start, end: end.valueOf() / dayMillis };
 }
 
+export function shiftMonth(month: string, offset: number) {
+  const date = new Date(monthBounds(month).start * dayMillis);
+  date.setUTCMonth(date.getUTCMonth() + offset);
+  return date.toISOString().slice(0, 7);
+}
+
+export function weekStart(day: number) {
+  const weekday = new Date(day * dayMillis).getUTCDay();
+  return day - (weekday + 6) % 7;
+}
+
 export function formatDay(day: number, options: Intl.DateTimeFormatOptions = {
   month: 'short', day: 'numeric', year: 'numeric',
 }) {

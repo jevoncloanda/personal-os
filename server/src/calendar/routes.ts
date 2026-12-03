@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { Type } from 'typebox';
 import { createAuthenticator } from '../auth/authenticate.js';
+import { isBrowserRequest } from '../auth/browser.js';
 import { createTokenService } from '../auth/tokens.js';
 import type { Config } from '../config.js';
 import type { Database } from '../db/client.js';
@@ -18,6 +19,7 @@ const settings = Type.Object({
   enabled: Type.Boolean(),
   ...options,
   feedPath: Type.Union([Type.String(), Type.Null()]),
+  feedOrigin: Type.Optional(Type.String()),
 });
 const defaults = { includeEvents: true, includeReminders: true, includeRenewals: false };
 const management = '/v1/calendar/subscription';
@@ -28,7 +30,11 @@ export const calendarRoutes: FastifyPluginAsyncTypebox<{
 }> = async (app, { config, db, calendarKey }) => {
   const authenticate = createAuthenticator(db, createTokenService(config.signingKey));
   const response = { 200: settings };
-  function describe(row?: typeof subscriptions.$inferSelect) {
+  const feedOrigin = config.publicHost
+    ? `https://${config.publicHost}`
+    : `http://127.0.0.1:${config.port}`;
+
+  function describe(row: typeof subscriptions.$inferSelect | undefined, browser: boolean) {
     const token = row?.encryptedToken
       ? recoverCalendarToken(calendarKey, row.userId, row.encryptedToken)
       : null;
@@ -38,6 +44,7 @@ export const calendarRoutes: FastifyPluginAsyncTypebox<{
       includeRenewals: row?.includeRenewals ?? defaults.includeRenewals,
       enabled: token !== null,
       feedPath: token === null ? null : '/cal/' + token + '.ics',
+      ...(browser && { feedOrigin }),
     };
   }
   app.addHook('onRequest', async (_request, reply) => {
@@ -47,7 +54,7 @@ export const calendarRoutes: FastifyPluginAsyncTypebox<{
   app.get(management, { config: limit, schema: { response } }, async (request) => {
     const { userId } = await authenticate(request);
     const [row] = await db.select().from(subscriptions).where(eq(subscriptions.userId, userId));
-    return describe(row);
+    return describe(row, isBrowserRequest(request));
   });
   app.put(management, {
     config: limit,
@@ -64,7 +71,7 @@ export const calendarRoutes: FastifyPluginAsyncTypebox<{
           encryptedToken: sql`coalesce(${subscriptions.encryptedToken}, excluded.encrypted_token)`,
         },
       }).returning();
-    return describe(row);
+    return describe(row, isBrowserRequest(request));
   });
   app.post(management + '/regenerate', {
     config: limit,
@@ -74,13 +81,13 @@ export const calendarRoutes: FastifyPluginAsyncTypebox<{
     const [row] = await db.update(subscriptions).set(issueCalendarToken(calendarKey, userId))
       .where(and(eq(subscriptions.userId, userId), isNotNull(subscriptions.tokenDigest))).returning();
     if (!row) return reply.code(404).send({ error: 'Not found' });
-    return describe(row);
+    return describe(row, isBrowserRequest(request));
   });
   app.delete(management, { config: limit, schema: { response } }, async (request) => {
     const { userId } = await authenticate(request);
     const [row] = await db.update(subscriptions).set({ tokenDigest: null, encryptedToken: null })
       .where(eq(subscriptions.userId, userId)).returning();
-    return describe(row);
+    return describe(row, isBrowserRequest(request));
   });
 
   app.get('/cal/:file', {

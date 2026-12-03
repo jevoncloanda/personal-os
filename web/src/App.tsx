@@ -3,8 +3,8 @@ import {
   PanelLeftOpen, Plus, RefreshCw, Settings, Sun, UserRound, Wallet,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Account } from './cloud/Account';
 import type { Session } from './cloud/client';
+import { SettingsPage, type Theme } from './cloud/SettingsPage';
 import { SignIn } from './cloud/SignIn';
 import { useSession } from './cloud/useSession';
 import { useSync } from './cloud/useSync';
@@ -13,6 +13,7 @@ import { LibraryPage } from './domain/LibraryPage';
 import { ExpenseEditor, MoneyPage } from './domain/MoneyPage';
 import { defaultCurrency } from './domain/money';
 import { SchedulePage } from './domain/SchedulePage';
+import { toggleReminder } from './domain/schedule';
 import { SubscriptionsPage } from './domain/SubscriptionsPage';
 import { projectToday } from './today/project';
 import { Today } from './today/Today';
@@ -26,14 +27,15 @@ const pages = [
   { id: 'settings', label: 'Settings', icon: Settings },
 ] as const;
 
-type Theme = 'dark' | 'light';
 const themeKey = 'poros-appearance';
+const darkQuery = '(prefers-color-scheme: dark)';
 
 function readTheme(): Theme {
   try {
-    return localStorage.getItem(themeKey) === 'light' ? 'light' : 'dark';
+    const saved = localStorage.getItem(themeKey);
+    return saved === 'light' || saved === 'dark' ? saved : 'system';
   } catch {
-    return 'dark';
+    return 'system';
   }
 }
 
@@ -44,20 +46,30 @@ function currentPage() {
 export function App() {
   const account = useSession();
   const [theme, setTheme] = useState(readTheme);
-  const alternateTheme = theme === 'dark' ? 'light' : 'dark';
-  const ThemeIcon = theme === 'dark' ? Sun : Moon;
+  const [systemDark, setSystemDark] = useState(() => matchMedia(darkQuery).matches);
+  const palette = theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
+  const alternateTheme = palette === 'dark' ? 'light' : 'dark';
+  const ThemeIcon = palette === 'dark' ? Sun : Moon;
+
+  useEffect(() => {
+    const preference = matchMedia(darkQuery);
+    const update = () => setSystemDark(preference.matches);
+    preference.addEventListener('change', update);
+    update();
+    return () => preference.removeEventListener('change', update);
+  }, []);
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.theme = palette;
     document.querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', theme === 'dark' ? '#0d0e16' : '#faf8ff');
+      ?.setAttribute('content', palette === 'dark' ? '#0d0e16' : '#faf8ff');
 
     try {
       localStorage.setItem(themeKey, theme);
     } catch {
       // The active theme still works when the browser disallows storage.
     }
-  }, [theme]);
+  }, [theme, palette]);
 
   const appearance = (
     <button
@@ -164,7 +176,7 @@ function AppShell({ account, session, theme, setTheme, appearance }: {
           </div>
         </header>
 
-        <main className="page" ref={main} tabIndex={-1}>
+        <main className="page" data-page={page.id} ref={main} tabIndex={-1}>
           <header className="page-header">
             <div>
               <h1 ref={heading} tabIndex={-1}>{page.label}</h1>
@@ -178,6 +190,7 @@ function AppShell({ account, session, theme, setTheme, appearance }: {
             </div>
             {page.id === 'today' && (
               <button className="primary-button" onClick={() => setAddingExpense(true)}
+                aria-label="Quick Add expense"
                 disabled={cloud.status !== 'Synced' || cloud.retryable}>
                 <Plus aria-hidden="true" />
                 Quick Add
@@ -200,7 +213,9 @@ function AppShell({ account, session, theme, setTheme, appearance }: {
             <p role="status">Loading your records…</p>
           )}
           {page.id === 'today' && cloud.hasSnapshot && (
-            <Today data={projectToday(cloud.snapshot, currency, today)} />
+            <Today data={projectToday(cloud.snapshot, currency, today)}
+              completeReminder={cloud.status === 'Synced' && !cloud.retryable
+                ? (item) => { void toggleReminder(cloud, item); } : undefined} />
           )}
           {page.id === 'money' && cloud.hasSnapshot && (
             <MoneyPage cloud={cloud} currency={currency} setCurrency={setCurrency}
@@ -210,26 +225,8 @@ function AppShell({ account, session, theme, setTheme, appearance }: {
           {page.id === 'subscriptions' && cloud.hasSnapshot && <SubscriptionsPage cloud={cloud} currency={currency} />}
           {page.id === 'library' && cloud.hasSnapshot && <LibraryPage cloud={cloud} />}
           {page.id === 'settings' && (
-            <div className="settings-stack">
-              <Account session={session} busy={account.busy} error={account.error} signOut={account.signOut} />
-              <section className="panel preferences" aria-labelledby="appearance-title">
-                <div>
-                  <h2 id="appearance-title">Appearance</h2>
-                  <p>Saved in this browser.</p>
-                </div>
-                <div className="theme-options" role="group" aria-label="Theme">
-                  {(['light', 'dark'] as const).map((option) => (
-                    <button
-                      key={option}
-                      aria-pressed={theme === option}
-                      onClick={() => setTheme(option)}
-                    >
-                      {option === 'light' ? 'Light' : 'Dark'}
-                    </button>
-                  ))}
-                </div>
-              </section>
-            </div>
+            <SettingsPage session={session} cloud={cloud} resume={account.resume} theme={theme}
+              setTheme={setTheme} busy={account.busy} error={account.error} signOut={account.signOut} />
           )}
         </main>
       </div>
