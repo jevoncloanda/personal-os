@@ -43,7 +43,18 @@ internal class CloudTokens(
 internal data class CloudCapabilities(
     val environment: CloudEnvironment,
     val registrationAllowed: Boolean,
+    val calendarSubscriptions: Boolean = false,
 )
+
+internal data class CalendarOptions(
+    val includeEvents: Boolean,
+    val includeReminders: Boolean,
+    val includeRenewals: Boolean,
+)
+
+internal class CalendarSubscription(val options: CalendarOptions, val feedUrl: String?) {
+    val enabled get() = feedUrl != null
+}
 
 internal data class CloudUser(val id: String, val email: String)
 
@@ -80,6 +91,13 @@ internal interface CloudSyncGateway : CloudGateway {
     suspend fun push(accessToken: String, body: JsonObject): List<SyncReceipt>
     suspend fun pull(accessToken: String, after: Long, through: Long?): SyncPage
     suspend fun summary(accessToken: String): DatasetSummary
+}
+
+internal interface CloudCalendarGateway : CloudGateway {
+    suspend fun calendarSubscription(accessToken: String): CalendarSubscription
+    suspend fun saveCalendar(accessToken: String, options: CalendarOptions): CalendarSubscription
+    suspend fun regenerateCalendar(accessToken: String): CalendarSubscription
+    suspend fun disableCalendar(accessToken: String): CalendarSubscription
 }
 
 internal class StoredCloudSession(

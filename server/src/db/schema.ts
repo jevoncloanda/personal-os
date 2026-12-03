@@ -1,11 +1,13 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   char,
   check,
   index,
   pgEnum,
   pgTable,
   timestamp,
+  text,
   uniqueIndex,
   uuid,
   varchar,
@@ -46,4 +48,16 @@ export const refreshTokens = pgTable('refresh_tokens', {
   index('refresh_tokens_session_idx').on(table.sessionId),
   uniqueIndex('refresh_tokens_current_session_idx').on(table.sessionId)
     .where(sql`${table.consumedAt} IS NULL`),
+]);
+
+export const calendarSubscriptions = pgTable('calendar_subscriptions', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  includeEvents: boolean('include_events').notNull().default(true),
+  includeReminders: boolean('include_reminders').notNull().default(true),
+  includeRenewals: boolean('include_renewals').notNull().default(false),
+  tokenDigest: char('token_digest', { length: 64 }).unique(),
+  encryptedToken: text('encrypted_token'),
+  createdAt: instant('created_at').notNull().defaultNow(),
+}, (table) => [
+  check('calendar_token_pair', sql`(${table.tokenDigest} IS NULL) = (${table.encryptedToken} IS NULL)`),
 ]);

@@ -41,6 +41,7 @@ export const authRoutes: FastifyPluginAsyncTypebox<{ db: Database; config: Confi
   }, async (_request, reply) => reply.send({
     environment: config.environment === 'production' ? 'production' : 'development',
     registrationAllowed: config.allowRegistration,
+    ...(config.calendarKey && { calendarSubscriptions: true as const }),
   }));
 
   if (config.allowRegistration) {

@@ -72,3 +72,5 @@ See the [Phase 6.2 sync protocol](../docs/phase-6.2-sync.md) and the
 [Android data-model analysis](../docs/phase-6.1-sync.md).
 For the container deployment and recovery procedure, see the
 [production runbook](../docs/phase-6.4b-production.md).
+For private calendar feed configuration and deployment requirements, see
+the [calendar subscriptions guide](../docs/phase-6.5-calendar.md).

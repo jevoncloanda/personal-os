@@ -25,7 +25,8 @@ import java.util.concurrent.TimeUnit
 
 private const val MAX_RESPONSE_BYTES = 1024L * 1024
 
-internal class CloudHttpApi(url: String, override val environment: CloudEnvironment) : CloudSyncGateway {
+internal class CloudHttpApi(url: String, override val environment: CloudEnvironment) :
+    CloudSyncGateway, CloudCalendarGateway {
     private val base = url.toHttpUrl()
     override val origin = "${environment.wireValue}|${base.scheme}://${base.host}:${base.port}"
 
@@ -54,7 +55,10 @@ internal class CloudHttpApi(url: String, override val environment: CloudEnvironm
         val json = body.asJsonObject
         val reported = CloudEnvironment.entries.firstOrNull { it.wireValue == json.text("environment") }
             ?: throw CloudFailure(CloudProblem.WRONG_ENVIRONMENT)
-        CloudCapabilities(reported, json.boolean("registrationAllowed"))
+        CloudCapabilities(
+            reported, json.boolean("registrationAllowed"),
+            json.has("calendarSubscriptions") && json.boolean("calendarSubscriptions"),
+        )
     }
 
     override suspend fun login(email: String, password: String, deviceName: String) =
@@ -117,6 +121,43 @@ internal class CloudHttpApi(url: String, override val environment: CloudEnvironm
         "sync/summary", token = accessToken,
     ) { SyncWire.readSummary(it.asJsonObject) }
 
+    override suspend fun calendarSubscription(accessToken: String) = request(
+        "calendar/subscription", token = accessToken, decode = ::calendar,
+    )
+
+    override suspend fun saveCalendar(accessToken: String, options: CalendarOptions) = request(
+        "calendar/subscription", "PUT", token = accessToken,
+        json = JsonObject().apply {
+            addProperty("includeEvents", options.includeEvents)
+            addProperty("includeReminders", options.includeReminders)
+            addProperty("includeRenewals", options.includeRenewals)
+        },
+        decode = ::calendar,
+    )
+
+    override suspend fun regenerateCalendar(accessToken: String) = request(
+        "calendar/subscription/regenerate", "POST", token = accessToken, decode = ::calendar,
+    )
+
+    override suspend fun disableCalendar(accessToken: String) = request(
+        "calendar/subscription", "DELETE", token = accessToken, decode = ::calendar,
+    )
+
+    private fun calendar(body: JsonElement): CalendarSubscription {
+        val json = body.asJsonObject
+        val options = CalendarOptions(
+            json.boolean("includeEvents"), json.boolean("includeReminders"),
+            json.boolean("includeRenewals"),
+        )
+        if (!json.boolean("enabled")) {
+            require(json.get("feedPath")?.isJsonNull == true)
+            return CalendarSubscription(options, null)
+        }
+        val path = json.text("feedPath")
+        require(Regex("/cal/[A-Za-z0-9_-]{43}\\.ics").matches(path))
+        return CalendarSubscription(options, base.newBuilder().encodedPath(path).build().toString())
+    }
+
     private suspend fun <T> request(
         path: String,
         method: String = "GET",
@@ -132,7 +173,7 @@ internal class CloudHttpApi(url: String, override val environment: CloudEnvironm
             }.build())
             .header("Accept", "application/json")
             .apply { if (token != null) header("Authorization", "Bearer $token") }
-            .method(method, if (method == "POST") OneShotBody(json) else null)
+            .method(method, if (method == "POST" || method == "PUT") OneShotBody(json) else null)
             .build()
         try {
             client.newCall(request).execute().use { response ->

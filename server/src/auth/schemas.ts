@@ -33,6 +33,7 @@ export const refreshBody = Type.Object({
 export const capabilitiesResponse = Type.Object({
   environment: Type.Enum(['development', 'production']),
   registrationAllowed: Type.Boolean(),
+  calendarSubscriptions: Type.Optional(Type.Literal(true)),
 });
 
 export const tokenResponse = Type.Object({

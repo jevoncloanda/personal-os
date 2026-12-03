@@ -53,10 +53,13 @@ Do not launch or use an emulator during recovery from the reported Windows graph
 
 Android data and widgets work offline. Settings supports explicit portable backup and validated full-replacement restore through Android's document picker. Files are unencrypted and should be stored in trusted locations. Automatic Android backup remains disabled. See [Phase 1.7 recovery contract and evidence](docs/phase-1.7-handover.md).
 
-Phase 6 is complete. Poros 0.2.1 (versionCode 5) supports optional offline-first
+Phase 6 is complete. Poros 0.2.2 (versionCode 6) supports optional offline-first
 synchronization in production. The [Poros Cloud server](server/README.md)
 provides identity, device sessions, and the [sync API](docs/phase-6.2-sync.md).
 Android users can review both datasets and explicitly link one under
 **Settings → Poros Cloud → Cloud connection**. The production server and
 local Poros DEV remain independent. See the [activation checklist and
 verification record](docs/phase-6.4c-activation.md).
+The release also supports [private iCalendar subscriptions](docs/phase-6.5-calendar.md).
+The production integration was verified with synchronized Poros events in
+Glassline Today.

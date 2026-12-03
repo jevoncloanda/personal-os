@@ -23,6 +23,7 @@ internal data class CloudUiState(
     val devices: List<CloudDevice>? = null,
     val linkReview: LinkReview? = null,
     val conflicts: List<SyncReviewItem>? = null,
+    val calendar: CalendarSubscription? = null,
 )
 
 internal class CloudViewModel(
@@ -51,7 +52,7 @@ internal class CloudViewModel(
         val notice = if (switched) {
             "Signed in to a different cloud account. Your records stay on this device."
         } else null
-        mutableUi.update { it.copy(notice = notice, showingDevices = false, devices = null) }
+        mutableUi.update { it.copy(notice = notice, showingDevices = false, devices = null, calendar = null) }
     }
 
     fun manageDevices() {
@@ -88,8 +89,25 @@ internal class CloudViewModel(
             CloudSignOut.LOCAL_ONLY -> "Signed out here. Remote revocation is unconfirmed."
         }
         mutableUi.update {
-            it.copy(notice = notice, showingDevices = false, devices = null, linkReview = null, conflicts = null)
+            it.copy(
+                notice = notice, showingDevices = false, devices = null, linkReview = null,
+                conflicts = null, calendar = null,
+            )
         }
+    }
+
+    fun loadCalendar() = updateCalendar { cloud, token -> cloud.calendarSubscription(token) }
+
+    fun saveCalendar(options: CalendarOptions) =
+        updateCalendar { cloud, token -> cloud.saveCalendar(token, options) }
+
+    fun regenerateCalendar() = updateCalendar { cloud, token -> cloud.regenerateCalendar(token) }
+
+    fun disableCalendar() = updateCalendar { cloud, token -> cloud.disableCalendar(token) }
+
+    private fun updateCalendar(request: suspend (CloudCalendarGateway, String) -> CalendarSubscription) = act {
+        val subscription = sessions.calendarRequest(request)
+        mutableUi.update { it.copy(calendar = subscription) }
     }
 
     fun inspectLink() = act {

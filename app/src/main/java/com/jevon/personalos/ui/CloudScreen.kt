@@ -80,6 +80,7 @@ internal fun CloudScreen(model: CloudViewModel, openBackup: () -> Unit) {
                         signOut = { signingOut = true },
                     )
                     sync?.let { CloudDatasetCard(it, connection, ui, model, openBackup) }
+                    if (session.calendarSubscriptions) CloudCalendarCard(connection.userId, ui, model)
                     if (ui.showingDevices) {
                         CloudDeviceList(ui.devices, ui.busy, model::loadDevices) { revoking = it }
                     }

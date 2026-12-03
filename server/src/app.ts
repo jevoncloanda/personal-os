@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import Fastify, { LogController } from 'fastify';
 import { Type } from 'typebox';
 import { authRoutes } from './auth/routes.js';
+import { calendarRoutes } from './calendar/routes.js';
 import type { Config } from './config.js';
 import type { Database } from './db/client.js';
 import { syncRoutes } from './sync/routes.js';
@@ -66,6 +67,7 @@ export function createApp(config: Config, db: Database, logger = true) {
   app.register(rateLimit, { global: false });
   app.register(authRoutes, { prefix: '/v1', config, db });
   app.register(syncRoutes, { prefix: '/v1', config, db });
+  if (config.calendarKey) app.register(calendarRoutes, { db, config, calendarKey: config.calendarKey });
 
   const ok = Type.Object({ status: Type.Literal('ok') });
   app.get('/v1/health', { schema: { response: { 200: ok } } }, async () => ({ status: 'ok' }));
@@ -75,6 +77,7 @@ export function createApp(config: Config, db: Database, logger = true) {
     reply.header('Cache-Control', 'no-store');
     try {
       await db.execute(sql`SELECT 1 FROM sync_state LIMIT 0`);
+      if (config.calendarKey) await db.execute(sql`SELECT 1 FROM calendar_subscriptions LIMIT 0`);
       return reply.send({ status: 'ok' });
     } catch {
       request.log.warn('Database readiness check failed');

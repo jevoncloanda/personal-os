@@ -33,3 +33,4 @@ poros-*.json
 *.p12
 *.pfx
 *.key
+*.ics

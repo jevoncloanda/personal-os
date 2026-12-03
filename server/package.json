@@ -12,7 +12,7 @@
     "start": "node --env-file-if-exists=.env dist/server.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "test": "node --test tests/auth.test.mjs tests/sync.test.mjs"
+    "test": "node --test tests/auth.test.mjs tests/sync.test.mjs tests/calendar.test.mjs"
   },
   "dependencies": {
     "@fastify/error": "4.3.0",

@@ -17,6 +17,7 @@ internal data class CloudStatusState(
     val status: CloudStatus = CloudStatus.LOADING,
     val connection: CloudConnection? = null,
     val registrationAllowed: Boolean = false,
+    val calendarSubscriptions: Boolean = false,
 )
 
 internal class CloudSessions(
@@ -78,6 +79,16 @@ internal class CloudSessions(
         val cloud = load() ?: throw CloudFailure(CloudProblem.UNAVAILABLE)
         if (saved.lastConnection?.deviceId == deviceId) throw CloudFailure(CloudProblem.INVALID_REQUEST)
         authenticated(cloud) { cloud.revokeDevice(it, deviceId) }
+    }
+
+    suspend fun calendarRequest(
+        request: suspend (CloudCalendarGateway, String) -> CalendarSubscription,
+    ): CalendarSubscription = mutex.withLock {
+        val cloud = load() as? CloudCalendarGateway ?: throw CloudFailure(CloudProblem.UNAVAILABLE)
+        authenticated(cloud) { token ->
+            if (!mutableState.value.calendarSubscriptions) throw CloudFailure(CloudProblem.UNAVAILABLE)
+            request(cloud, token)
+        }
     }
 
     internal suspend fun authorizeSync(binding: SyncBinding, action: suspend (SyncRemote) -> Unit) =
@@ -159,11 +170,14 @@ internal class CloudSessions(
                 }
             }
         } catch (error: CloudFailure) {
-            mutableState.value = mutableState.value.copy(registrationAllowed = false)
+            mutableState.value = mutableState.value.copy(
+                registrationAllowed = false, calendarSubscriptions = false,
+            )
             throw error
         }
         mutableState.value = mutableState.value.copy(
             registrationAllowed = capabilities.registrationAllowed,
+            calendarSubscriptions = capabilities.calendarSubscriptions,
         )
         return capabilities
     }

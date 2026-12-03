@@ -84,6 +84,17 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
   if (signingKey.length < 32 || signingKey.toString('base64url') !== secret) {
     throw new Error('ACCESS_TOKEN_SECRET must be at least 32 random bytes in base64url format');
   }
+  if (deployed && env.CALENDAR_TOKEN_KEY !== undefined) {
+    throw new Error('Use CALENDAR_TOKEN_KEY_FILE for deployment');
+  }
+  const calendarSecret = deployed
+    ? env.CALENDAR_TOKEN_KEY_FILE && fileSecret(env.CALENDAR_TOKEN_KEY_FILE, 'CALENDAR_TOKEN_KEY_FILE')
+    : env.CALENDAR_TOKEN_KEY;
+  const calendarKey = calendarSecret === undefined ? undefined : Buffer.from(calendarSecret, 'base64url');
+  if (calendarKey && (calendarKey.length !== 32 || calendarKey.toString('base64url') !== calendarSecret ||
+      calendarKey.equals(signingKey))) {
+    throw new Error('Calendar token encryption requires a separate 32-byte base64url key');
+  }
 
   return {
     environment,
@@ -93,6 +104,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
     databaseUrl: readDatabaseUrl(env),
     publicHost: origin?.host,
     signingKey,
+    calendarKey,
     allowRegistration: registration === 'true',
   };
 }

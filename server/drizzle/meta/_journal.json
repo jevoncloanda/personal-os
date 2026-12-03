@@ -15,6 +15,13 @@
       "when": 1795655269340,
       "tag": "0001_sync_engine",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796221056681,
+      "tag": "0002_calendar_subscriptions",
+      "breakpoints": true
     }
   ]
 }

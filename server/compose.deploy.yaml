@@ -44,11 +44,14 @@ services:
       DATABASE_URL: postgresql://poros_prod_api@postgres:5432/poros_cloud_prod
       DATABASE_PASSWORD_FILE: /run/secrets/database_password
       ACCESS_TOKEN_SECRET_FILE: /run/secrets/access_token_secret
+      CALENDAR_TOKEN_KEY_FILE: /run/secrets/calendar_token_key
     secrets:
       - source: prod_api_password
         target: database_password
       - source: prod_signing_key
         target: access_token_secret
+      - source: prod_calendar_key
+        target: calendar_token_key
     networks:
       prod-db:
       prod-proxy:
@@ -81,6 +84,8 @@ secrets:
     file: ${POROS_SECRETS_DIR:?Set POROS_SECRETS_DIR}/prod-migrate-db
   prod_signing_key:
     file: ${POROS_SECRETS_DIR:?Set POROS_SECRETS_DIR}/prod-signing
+  prod_calendar_key:
+    file: ${POROS_SECRETS_DIR:?Set POROS_SECRETS_DIR}/prod-calendar
 
 networks:
   prod-db:
