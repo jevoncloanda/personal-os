@@ -40,6 +40,7 @@ services:
       NODE_OPTIONS: --max-old-space-size=144
       ALLOW_REGISTRATION: "false"
       PUBLIC_API_ORIGIN: ${PROD_PUBLIC_API_ORIGIN:?Set the production HTTPS origin}
+      BROWSER_ORIGIN: ${PROD_BROWSER_ORIGIN:-}
       TRUSTED_PROXY_IP: ${PROD_TRUSTED_PROXY_IP:?Set the production proxy IPv4 address}
       DATABASE_URL: postgresql://poros_prod_api@postgres:5432/poros_cloud_prod
       DATABASE_PASSWORD_FILE: /run/secrets/database_password

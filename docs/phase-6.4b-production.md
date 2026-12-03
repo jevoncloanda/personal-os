@@ -119,3 +119,130 @@ off-host copy before relying on the service for permanent data.
 
 Follow the [production activation checklist](phase-6.4c-activation.md) for the
 portable backup, signed Android update, account provisioning and first sync.
+
+## Poros Web deployment preparation
+
+The web build is a static release artifact. Build with `pnpm --dir web build`
+and stage `web/dist/` in its own release directory. Update the existing Fastify
+image and keep the current Android API origin, proxy allowlist and private
+calendar configuration. The browser routes use the same database and require
+no schema change.
+
+Set `PROD_BROWSER_ORIGIN=https://poros.jevoncl.com` only after the HTTPS origin is
+ready. The API expects the exact web Host, HTTPS forwarded by the trusted proxy,
+and the Poros browser request header. Preserve the same trusted-proxy and
+client-IP handling used by the Android ingress. Store runtime secrets on the
+server. Use Full (strict) TLS through the CDN and bypass CDN caching on
+`/api/*`. Keep the public calendar feed on its existing origin.
+
+This candidate site block documents the routing and headers to validate during
+deployment. Set `POROS_API_UPSTREAM` to the existing private Fastify upstream
+and add the same trusted client-IP handling used by the existing site block.
+
+```caddyfile
+poros.jevoncl.com {
+    header {
+        Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+    }
+
+    handle /api/v1/* {
+        uri strip_prefix /api
+        reverse_proxy {$POROS_API_UPSTREAM} {
+            header_up Host {host}
+            header_up X-Forwarded-Proto https
+            header_up -X-Forwarded-Host
+        }
+    }
+
+    handle /api/* {
+        respond 404
+    }
+
+    handle /assets/* {
+        root * /srv/poros-web/current
+        header Cache-Control "public, max-age=31536000, immutable"
+        file_server
+    }
+
+    handle {
+        root * /srv/poros-web/current
+        header Cache-Control "no-cache"
+        file_server
+    }
+}
+```
+
+Validate with an isolated dataset before enabling the production web origin.
+Check Android health and calendar behavior, browser Host and Origin enforcement,
+cookie attributes, cache headers, account isolation and worker updates. Keep the
+previous static release and backend image available. To roll back, restore the
+previous static directory or remove the web ingress, unset
+`PROD_BROWSER_ORIGIN`, and return to the prior API image if needed.
+
+### P07.7 rollout record
+
+The production API uses `poros-cloud:7.7-web-20261203-1` with
+`PROD_BROWSER_ORIGIN=https://poros.jevoncl.com` and signup disabled. The new
+image and production database had the same three migrations. The pre-rollout
+backup is `backups/poros-prod-20261203T063816Z-SSu4Ht.dump`. Its archive catalog
+was verified on the VPS.
+
+Release `releases/p07.7-20261203-1` contains the static build, the full validated
+Caddy candidate, and protected snapshots of the previous configuration and
+API pin. The activation script copies the static files to a versioned directory
+and installs the reviewed site through the existing Caddy installer.
+
+In Cloudflare DNS, create a proxied A record for `poros` pointing to
+`103.155.224.177` with TTL Auto. Use Full (strict) TLS for this hostname and
+set **Bypass cache** on this expression.
+
+```text
+(http.host eq "poros.jevoncl.com" and (http.request.uri.path eq "/api" or starts_with(http.request.uri.path, "/api/")))
+```
+
+```sh
+ssh -t cloudra-vps01 "cd ~/poros-cloud && sudo sh releases/p07.7-20261203-1/activate-web.sh"
+```
+
+On 3 December 2026, the public origin served the app and manifest over HTTPS.
+Caddy served the SPA fallback for a page path and returned 404 for an unknown
+API path. The browser smoke check verified secure cookies, a budget save and
+reload, one refresh across two tabs, and shared logout. Cloudflare returned
+`DYNAMIC` with `Cache-Control: no-store` for the authenticated API. Android
+bearer sync isolation, the private iCalendar feed, and Baso health passed.
+Both disposable accounts and their dependent records were removed.
+
+If rollback is needed after Caddy activation, restore the previous Poros site
+block through the existing installer, then restore the previous API pin and
+Compose file from the protected release directory. Compare with the active
+configuration first if other changes have landed.
+
+```sh
+cd ~/poros-cloud
+release=releases/p07.7-20261203-1
+sudo sh deploy/install-caddy.sh "$release/poros-before.Caddyfile" "$release/poros-with-web.Caddyfile"
+cp -p "$release/env.before" .env.deploy
+cp -p "$release/compose.before.yaml" compose.deploy.yaml
+docker compose --env-file .env.deploy -f compose.deploy.yaml up -d --no-deps --pull never --wait api-prod
+```
+
+The previous image was `poros-cloud:6.5b-calendar-1`. Both versions support the
+same schema, so an API rollback uses the current database.
+
+### P07.8 static release
+
+The P07.8 build opens a dedicated sign-in screen and restores the requested
+protected page after authentication. The production bundle contains no
+synthetic dashboard fixtures. Release `releases/p07.8-20261203-1` is staged on
+the VPS with verified asset checksums. Activate it with the operator command
+below, which only replaces the static release pointer.
+
+```sh
+ssh -t cloudra-vps01 "cd ~/poros-cloud && sudo sh releases/p07.8-20261203-1/poros-activate-p078.sh"
+```
+
+The previous P07.7 release remains available for a static rollback. Existing
+tabs and installed app windows may continue to use the old service worker
+until all Poros windows are closed.

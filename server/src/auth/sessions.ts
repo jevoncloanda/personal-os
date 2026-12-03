@@ -28,7 +28,7 @@ export async function startSession(tx: DatabaseTransaction, userId: string, devi
   return { sessionId: session.id, refreshToken: refresh.token };
 }
 
-export async function rotateSession(db: Database, digest: string) {
+export async function rotateSession(db: Database, digest: string, expectedSession?: string) {
   return db.transaction(async (tx) => {
     // Serialize refresh, reuse detection and revocation on the same session row.
     const [session] = await tx
@@ -36,7 +36,12 @@ export async function rotateSession(db: Database, digest: string) {
       .from(refreshTokens)
       .innerJoin(deviceSessions, eq(refreshTokens.sessionId, deviceSessions.id))
       .innerJoin(users, eq(deviceSessions.userId, users.id))
-      .where(and(eq(refreshTokens.digest, digest), activeSession(), eq(users.status, 'active')))
+      .where(and(
+        eq(refreshTokens.digest, digest),
+        activeSession(),
+        eq(users.status, 'active'),
+        expectedSession ? eq(deviceSessions.id, expectedSession) : undefined,
+      ))
       .for('update', { of: deviceSessions });
     if (!session) return undefined;
 
@@ -62,4 +67,16 @@ export async function revokeSession(db: Database, userId: string, sessionId: str
     .where(and(eq(deviceSessions.id, sessionId), eq(deviceSessions.userId, userId), activeSession()))
     .returning({ id: deviceSessions.id });
   return Boolean(revoked);
+}
+
+export async function revokeRefreshSession(db: Database, digest: string, sessionId: string) {
+  const [matched] = await db.update(deviceSessions)
+    .set({ revokedAt: sql`coalesce(${deviceSessions.revokedAt}, clock_timestamp())` })
+    .where(and(
+      eq(deviceSessions.id, sessionId),
+      sql`exists (select 1 from ${refreshTokens}
+        where ${refreshTokens.sessionId} = ${deviceSessions.id}
+        and ${refreshTokens.digest} = ${digest})`,
+    )).returning({ id: deviceSessions.id });
+  return Boolean(matched);
 }

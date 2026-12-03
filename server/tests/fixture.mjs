@@ -4,7 +4,7 @@ import { createApp } from '../dist/app.js';
 import { readConfig } from '../dist/config.js';
 import { connectDatabase } from '../dist/db/client.js';
 
-export function createHarness({ calendarKey } = {}) {
+export function createHarness({ calendarKey, browserOrigin } = {}) {
   const testUrl = process.env.POROS_TEST_DATABASE_URL;
   assert.ok(testUrl, 'Set POROS_TEST_DATABASE_URL to a disposable migrated database');
   const parsed = new URL(testUrl);
@@ -17,6 +17,7 @@ export function createHarness({ calendarKey } = {}) {
     ACCESS_TOKEN_SECRET: randomBytes(32).toString('base64url'),
     ALLOW_REGISTRATION: 'true',
     CALENDAR_TOKEN_KEY: calendarKey,
+    BROWSER_ORIGIN: browserOrigin,
   });
   const { db, pool } = connectDatabase(config.databaseUrl);
   const app = createApp(config, db, false);

@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import Fastify, { LogController } from 'fastify';
 import { Type } from 'typebox';
 import { authRoutes } from './auth/routes.js';
+import { browserRequestAllowed, isBrowserRequest } from './auth/browser.js';
 import { calendarRoutes } from './calendar/routes.js';
 import type { Config } from './config.js';
 import type { Database } from './db/client.js';
@@ -18,6 +19,14 @@ export function createApp(config: Config, db: Database, logger = true) {
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false } },
   });
 
+  app.addHook('onRequest', async (request, reply) => {
+    if (!isBrowserRequest(request)) return;
+    reply.header('Cache-Control', 'no-store');
+    if (!config.browserOrigin || !browserRequestAllowed(request, config.browserOrigin)) {
+      return reply.code(403).send({ error: 'Browser request denied' });
+    }
+  });
+
   if (config.publicHost) {
     app.addHook('onRequest', async (request, reply) => {
       const peer = request.raw.socket.remoteAddress?.replace(/^::ffff:/, '');
@@ -25,8 +34,10 @@ export function createApp(config: Config, db: Database, logger = true) {
       const health = path === '/v1/health' || path === '/v1/ready';
       const permitted = health
         ? peer === '127.0.0.1' || peer === '::1'
-        : peer === config.proxy && request.protocol === 'https' &&
-          request.headers.host?.toLowerCase() === config.publicHost;
+        : peer === config.proxy && request.protocol === 'https' && (
+          request.headers.host?.toLowerCase() === config.publicHost ||
+          (isBrowserRequest(request) && path?.startsWith('/v1/'))
+        );
       if (!permitted) return reply.code(404).send({ error: 'Not found' });
     });
   }

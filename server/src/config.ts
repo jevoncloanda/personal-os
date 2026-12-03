@@ -74,6 +74,16 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
     throw new Error('Deployment requires the exact trusted reverse-proxy IPv4 address');
   }
 
+  const browserOrigin = env.BROWSER_ORIGIN ? URL.parse(env.BROWSER_ORIGIN) : null;
+  if (env.BROWSER_ORIGIN && (!browserOrigin || env.BROWSER_ORIGIN !== browserOrigin.origin ||
+      (deployed
+        ? browserOrigin.protocol !== 'https:' || browserOrigin.host === origin?.host ||
+          Boolean(browserOrigin.port) || isIP(browserOrigin.hostname) !== 0 ||
+          !browserOrigin.hostname.includes('.')
+        : browserOrigin.protocol !== 'http:' || browserOrigin.hostname !== '127.0.0.1'))) {
+    throw new Error('BROWSER_ORIGIN must be the exact web origin (HTTPS in deployment, loopback in DEV)');
+  }
+
   if (deployed && env.ACCESS_TOKEN_SECRET !== undefined) {
     throw new Error('Use ACCESS_TOKEN_SECRET_FILE for deployment');
   }
@@ -103,6 +113,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
     proxy,
     databaseUrl: readDatabaseUrl(env),
     publicHost: origin?.host,
+    browserOrigin: browserOrigin?.origin,
     signingKey,
     calendarKey,
     allowRegistration: registration === 'true',

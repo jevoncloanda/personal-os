@@ -1,0 +1,351 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
+  --color-canvas: var(--poros-canvas);
+  --color-panel: var(--poros-panel);
+  --color-rail: var(--poros-rail);
+  --color-soft: var(--poros-soft);
+  --color-text: var(--poros-text);
+  --color-muted: var(--poros-muted);
+  --color-line: var(--poros-line);
+  --color-primary: var(--poros-primary);
+  --color-on-primary: var(--poros-on-primary);
+  --color-primary-container: var(--poros-primary-container);
+  --color-selected: var(--poros-selected);
+  --color-success: var(--poros-success);
+  --color-warning: var(--poros-warning);
+}
+
+:root {
+  color-scheme: dark;
+  --poros-canvas: #0d0e16;
+  --poros-panel: #1e1f28;
+  --poros-rail: #14151e;
+  --poros-soft: #292a37;
+  --poros-text: #e3e1ed;
+  --poros-muted: #c8c4d7;
+  --poros-line: #363645;
+  --poros-primary: #c7bfff;
+  --poros-on-primary: #29009f;
+  --poros-primary-container: #8d7fff;
+  --poros-selected: #30294e;
+  --poros-success: #66dbb3;
+  --poros-warning: #f0cc84;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --poros-canvas: #faf8ff;
+  --poros-panel: #ffffff;
+  --poros-rail: #f6f3ff;
+  --poros-soft: #f2f0fa;
+  --poros-text: #131b2e;
+  --poros-muted: #585466;
+  --poros-line: #e3dfee;
+  --poros-primary: #4648d4;
+  --poros-on-primary: #ffffff;
+  --poros-primary-container: #4648d4;
+  --poros-selected: #eae5ff;
+  --poros-success: #006c50;
+  --poros-warning: #805400;
+}
+
+body {
+  @apply min-w-0 bg-canvas font-sans text-sm text-text antialiased;
+}
+
+button { cursor: pointer; }
+
+:focus-visible {
+  outline: 2px solid var(--poros-primary);
+  outline-offset: 3px;
+}
+
+::selection {
+  color: var(--poros-on-primary);
+  background: var(--poros-primary);
+}
+
+.skip-link {
+  @apply fixed start-4 top-4 z-30 rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus { transform: none; }
+
+.app-shell {
+  --sidebar-width: 14rem;
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.app-shell[data-collapsed="true"] { --sidebar-width: 4.5rem; }
+
+.sidebar {
+  @apply sticky top-0 flex h-dvh flex-col border-e border-line bg-rail px-3;
+}
+
+.brand {
+  @apply flex h-[72px] shrink-0 items-center gap-3 px-2.5 text-xl font-semibold tracking-tight;
+}
+
+.primary-nav { @apply grid gap-1 pt-4; }
+
+.primary-nav a,
+.sidebar-toggle {
+  @apply flex min-h-11 items-center gap-3 rounded-lg px-3 text-start font-medium text-muted;
+}
+
+.primary-nav a:hover,
+.sidebar-toggle:hover,
+.icon-button:hover { @apply bg-soft text-text; }
+
+.primary-nav a[aria-current="page"] { @apply bg-selected text-primary; }
+
+.primary-nav svg,
+.sidebar-toggle svg,
+.icon-button svg,
+.primary-button svg { @apply size-[18px] shrink-0; }
+
+.sidebar-toggle {
+  @apply mb-4 mt-auto border border-line;
+}
+
+.topbar {
+  @apply flex min-h-16 items-center justify-between gap-3 border-b border-line px-[clamp(1.25rem,3.1vw,3.25rem)];
+}
+
+.cloud-label,
+.topbar-tools,
+.sync-status,
+.account-status {
+  @apply flex items-center gap-2;
+}
+
+.cloud-label { @apply text-xs font-semibold text-primary; }
+.topbar-tools { @apply gap-4 text-xs text-muted; }
+.topbar-tools svg { @apply size-4 shrink-0; }
+.account-status { @apply border-s border-line ps-4; }
+
+.icon-button {
+  @apply inline-grid size-9 shrink-0 place-items-center rounded-lg border border-line text-muted;
+}
+
+.page {
+  @apply mx-auto w-full max-w-[100rem] px-[clamp(1.25rem,3.1vw,3.25rem)] pb-12 pt-8;
+}
+
+.page-header { @apply mb-7 flex items-end justify-between gap-4; }
+.page-header h1 { @apply text-[clamp(2.125rem,3.2vw,3.375rem)] leading-none font-semibold tracking-[-0.04em]; }
+.page-header p { @apply mt-2.5 text-muted; }
+
+.primary-button {
+  @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary;
+}
+
+.primary-button:hover { filter: brightness(0.94); }
+
+.secondary-button {
+  @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line px-3 font-medium text-text;
+}
+
+.secondary-button:hover { @apply bg-soft; }
+button:disabled { @apply cursor-not-allowed opacity-60; }
+.account-status:hover { @apply text-primary; }
+.settings-stack { @apply grid max-w-2xl gap-5; }
+.account-panel { @apply grid gap-4 p-5; }
+.account-panel > p { @apply text-muted; }
+.auth-screen { @apply relative grid min-h-dvh place-items-center px-5 py-20; }
+.auth-appearance { @apply absolute end-5 top-5 sm:end-8 sm:top-8; }
+.auth-panel { @apply grid w-full max-w-sm gap-5 p-6 sm:p-8; }
+.auth-brand { @apply flex items-center gap-2.5 font-semibold; }
+.auth-panel h1 { @apply text-3xl font-semibold tracking-tight; }
+.auth-status { @apply text-muted; }
+.auth-error { @apply rounded-md border border-line bg-soft px-3 py-2 text-warning; }
+.auth-form input { @apply min-h-11; }
+.auth-password { @apply relative; }
+.auth-password input { @apply pe-12; }
+.auth-password button { @apply absolute bottom-0 end-0 size-11 border-transparent; }
+.poros-form { @apply grid gap-4; }
+.poros-form label { @apply grid min-w-0 gap-1.5 text-sm font-medium; }
+.poros-form :is(input, select, textarea) {
+  @apply min-h-10 min-w-0 rounded-md border border-line bg-canvas px-3 py-2 font-normal text-text;
+}
+.poros-form input[type="checkbox"] { @apply min-h-0; }
+.poros-form .checkbox-field { @apply flex items-center gap-2; }
+.domain-row[data-complete="true"] strong { @apply text-muted line-through; }
+.domain-stack { @apply grid gap-5; }
+.domain-toolbar, .domain-heading, .sync-notice {
+  @apply flex flex-wrap items-center gap-3;
+}
+.domain-toolbar label { @apply flex items-center gap-2 text-muted; }
+.domain-toolbar :is(input, select) {
+  @apply min-h-10 rounded-md border border-line bg-panel px-2 text-text;
+}
+.domain-heading { @apply justify-between px-5 py-3; }
+.domain-row {
+  @apply grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-t border-line px-5 py-3 sm:grid-cols-[minmax(0,1fr)_auto_auto];
+}
+.domain-row p { @apply mt-1 text-xs text-muted; }
+.domain-row strong { @apply break-words font-medium; }
+.schedule-toolbar :is(button, input, select) { @apply min-h-11; }
+.domain-row.schedule-row { grid-template-columns: minmax(0, 1fr) auto; }
+.schedule-row > :first-child { overflow-wrap: anywhere; }
+.schedule-row-actions { @apply flex items-center justify-end gap-2; }
+.schedule-completion { @apply min-w-24; }
+.domain-empty { @apply px-5 pb-5 pt-2 text-muted; }
+.domain-number { @apply text-end font-medium tabular-nums; }
+.domain-editor {
+  @apply fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[min(34rem,calc(100%-2rem))] overflow-auto p-5 text-text;
+}
+.domain-editor::backdrop { background: rgb(13 14 22 / 68%); }
+.domain-editor form { @apply mt-4; }
+.domain-editor p { @apply text-muted; }
+.editor-fields { @apply grid gap-3; }
+.editor-actions { @apply flex flex-wrap justify-end gap-2 border-t border-line pt-3; }
+.form-columns { @apply grid gap-3 sm:grid-cols-2; }
+.sync-notice { @apply mb-5 justify-between px-4 py-3 text-muted; }
+
+.today-grid {
+  @apply grid gap-5;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+}
+
+.today-column { @apply flex min-w-0 flex-col gap-5; }
+.panel { @apply min-w-0 rounded-xl border border-line bg-panel; }
+
+.panel-heading {
+  @apply flex min-h-[57px] flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-3;
+}
+
+h2 { @apply text-[15px] leading-5 font-semibold; }
+.panel-heading h2 { @apply flex items-center gap-2.5; }
+.panel-heading h2 svg { @apply size-[17px] shrink-0 text-primary; }
+.panel-caption { @apply text-xs font-medium text-muted; }
+.section-link { @apply inline-flex items-center gap-1 text-xs font-semibold text-primary; }
+.section-link svg { @apply size-3.5; }
+.section-link:hover { @apply underline underline-offset-4; }
+
+.budget-panel { @apply border-t-primary-container; }
+.budget-panel .panel-heading { @apply border-b border-line; }
+.budget-total { @apply px-5 pt-5; }
+.budget-total p { @apply mb-1 text-sm font-medium text-muted; }
+
+.budget-total strong {
+  @apply block text-[clamp(2.4rem,4.4vw,4.5rem)] leading-none font-semibold tracking-[-0.04em] text-success tabular-nums;
+}
+
+.budget-track { @apply px-5 pb-5 pt-5; }
+.budget-labels { @apply mb-2 flex justify-between text-xs font-medium text-muted; }
+
+.budget-track progress {
+  @apply block h-2 w-full overflow-hidden rounded-full bg-soft;
+  appearance: none;
+}
+
+.budget-track progress::-webkit-progress-bar { background: var(--poros-soft); }
+.budget-track progress::-webkit-progress-value { background: var(--poros-primary-container); }
+.budget-track progress::-moz-progress-bar { background: var(--poros-primary-container); }
+.budget-details { @apply grid grid-cols-2 border-t border-line; }
+.budget-details > div { @apply px-5 py-4; }
+.budget-details > div + div { @apply border-s border-line; }
+.budget-details dt { @apply text-xs text-muted; }
+.budget-details dd { @apply mt-1 text-lg font-semibold tabular-nums; }
+
+.event-list { @apply px-5 pb-2; }
+.event-list li { @apply flex min-h-14 items-center gap-3 border-t border-line py-2; }
+.row-details { @apply grid min-w-0 gap-0.5; }
+.row-details strong { @apply text-sm leading-5 font-medium; }
+.row-details > span { @apply text-xs leading-4 text-muted; }
+
+.row-icon,
+.date-tile {
+  @apply grid size-9 shrink-0 place-content-center rounded-md bg-soft text-primary;
+}
+
+.row-icon svg { @apply size-4; }
+.row-icon[data-kind="Reminder"] { @apply text-warning; }
+.date-tile { @apply justify-items-center gap-0.5; }
+.date-tile strong { @apply text-sm leading-none font-semibold tabular-nums; }
+.date-tile span { @apply text-[10px] leading-none text-muted; }
+.renewal-amount { @apply ms-auto font-medium tabular-nums; }
+
+.expenses-table { @apply w-full border-collapse text-start; }
+.expenses-table thead { @apply bg-soft text-xs text-muted; }
+.expenses-table th,
+.expenses-table td { @apply px-3 py-2.5 text-start; }
+.expenses-table tr > :first-child { @apply ps-5; }
+.expenses-table tr > :last-child { @apply pe-5 text-end; }
+.expenses-table thead th { @apply font-medium; }
+.expenses-table tbody tr + tr { @apply border-t border-line; }
+.expenses-table tbody th { @apply font-medium; }
+.expenses-table tbody th span { @apply block text-xs leading-5 font-normal text-muted; }
+.expenses-table td { @apply whitespace-nowrap tabular-nums; }
+.expenses-table td:nth-child(2) { @apply text-xs text-muted; }
+
+.placeholder,
+.preferences { @apply flex max-w-2xl flex-wrap items-center gap-4 p-5; }
+.placeholder svg { @apply size-5 text-primary; }
+.placeholder p,
+.preferences p { @apply text-muted; }
+.preferences { @apply justify-between; }
+.preferences p { @apply mt-1; }
+.theme-options { @apply inline-flex gap-1 rounded-lg border border-line p-1; }
+.theme-options button { @apply min-h-9 rounded-md px-4 text-muted; }
+.theme-options button:hover { @apply bg-soft; }
+.theme-options button[aria-pressed="true"] { @apply bg-selected font-semibold text-primary; }
+
+@media (width >= 54rem) {
+  .app-shell[data-collapsed="true"] :is(.brand, .primary-nav a, .sidebar-toggle) {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .app-shell[data-collapsed="true"] :is(.brand, .primary-nav a, .sidebar-toggle) > span {
+    display: none;
+  }
+}
+
+@media (width < 54rem) {
+  .app-shell { display: block; }
+  .sidebar {
+    @apply relative h-auto border-e-0 border-b px-4 pb-2;
+  }
+  .brand { @apply h-14 self-start px-0; }
+  .brand img { @apply size-7; }
+  .primary-nav { @apply grid-cols-6 gap-1 pt-0; }
+  .primary-nav a { @apply justify-center gap-2 px-2 text-xs; }
+  .sidebar-toggle { display: none; }
+  .topbar { @apply min-h-14; }
+}
+
+@media (width < 43rem) {
+  .primary-nav a { @apply flex-col gap-1 py-2; }
+  .page { @apply pt-6; }
+  .today-grid { @apply grid-cols-1; }
+}
+
+@media (width < 36rem) {
+  .sidebar { @apply px-3; }
+  .primary-nav { @apply grid-cols-3; }
+  .primary-nav a { @apply flex-row justify-start gap-2; }
+  .topbar { @apply px-4; }
+  .topbar-tools { @apply gap-2.5; }
+  .account-status { @apply border-s-0 ps-0; }
+  .topbar-tools > :is(span, a) { @apply flex-col gap-0.5 text-[10px]; }
+  .page { @apply px-4; }
+  .page-header { @apply mb-5 items-start gap-2; }
+  .page-header p { @apply text-xs; }
+  .primary-button { @apply gap-1 px-2.5 text-xs; }
+  .panel-heading,
+  .event-list,
+  .budget-total,
+  .budget-track,
+  .budget-details > div { @apply px-4; }
+  .expenses-table th,
+  .expenses-table td { @apply px-2; }
+  .expenses-table tr > :first-child { @apply ps-4; }
+  .expenses-table tr > :last-child { @apply pe-4; }
+}

@@ -89,3 +89,99 @@ Compile/target SDK 36, min SDK 26; Gradle 8.14, AGP 8.11.1, Kotlin/Compose compi
 Database version 1 exports JSON schema. No destructive fallback. Every schema change needs an explicit migration, old-data fixture, migration test, index/foreign-key checks and data-preservation proof. Don't downgrade installed user databases; roll back by forward-compatible application patch or tested export/restore, not a destructive database reset.
 
 Future sync may use existing stable string IDs, but there is no outbox, remote API, timestamp conflict policy or tombstone machinery tonight. Design synchronization only with explicit ownership, deletion and conflict requirements. Offline correctness remains authoritative.
+
+## Poros Web
+
+### Web application
+
+`web/` owns its pnpm lockfile, strict TypeScript configuration and Vite build.
+`src/App.tsx` owns the shell and hash navigation, `src/styles.css` owns shared
+appearance tokens, and `src/today/` renders projections of the signed-in account.
+The web logo is a 96 px resize of the approved Android in-app mark. Inter ships
+with the build. Browser storage holds appearance and pending session-action
+markers. Credentials and private records stay out of browser storage.
+
+Run `pnpm --dir web install --frozen-lockfile` and `pnpm --dir web dev` from
+the repository root. The preview needs no backend. For future API work, follow
+the [local Poros Cloud workflow](../server/README.md#local-development).
+Vite binds to loopback and forwards only `/api/v1/*` to the fixed DEV listener
+at `127.0.0.1:3026`, stripping `/api`. Set `BROWSER_ORIGIN` on the DEV API to
+the exact Vite origin. Sign-in and cloud sync use that proxy.
+
+### Browser session
+
+- Serve the future static build at `poros.jevoncl.com`. Caddy should route
+  matching `/api/v1/*` requests before static handling and strip the `/api`
+  prefix. Add browser-specific handlers to the existing Fastify service and
+  reuse its principals, device sessions, rotation and database. Keep current
+  Android bearer endpoints and the Android API hostname operational. Enable
+  browser cookie handling only on the verified web ingress.
+- Use host-only `__Host-` cookies with `Secure`, `HttpOnly`, `Path=/` and
+  `SameSite=Strict` for browser access and refresh credentials. Match server
+  token and session lifetimes. Keep credentials out of JavaScript, browser
+  storage and response bodies. Mark session and private API responses
+  `Cache-Control: no-store` and bypass CDN caches for the API.
+- Browser requests require the configured host and `X-Poros-Browser`. Mutations
+  require the exact Origin, and a cross-origin fetch cannot add the header without
+  CORS. Authenticated requests additionally bind to the verified device ID
+  through `X-Poros-Session`, preventing old tabs from writing under new cookies.
+  Use a restrictive CSP for the static app.
+- Serialize login, refresh and logout across tabs with an origin-wide Web Lock.
+  After acquiring it for refresh, first recheck the access session in case
+  another tab already rotated the cookie. Publish only session-change signals
+  over BroadcastChannel and revalidate on focus or resume. If a refresh response
+  is lost, probe session state and require sign-in when ambiguous. The current
+  server treats reuse of a consumed token as session revocation. Browsers
+  without Web Locks and BroadcastChannel show the signed-out interface.
+- Logout should revoke the browser device session and clear cookies even when
+  access has expired, using a validated refresh credential to identify the
+  session without rotating it. The existing device list and revocation model
+  remain authoritative. On logout, revocation or account change, cancel
+  outstanding requests, clear private state across tabs and discard late
+  responses from the previous session.
+
+### Synchronization and cache
+
+- Start online-first with a disposable, memory-only snapshot keyed by verified
+  account and session. Validate the identity before showing private records and
+  rebuild from zero after reload. Confirm initial replay size with synthetic
+  DEV data before adding persistent storage. An IndexedDB design would need
+  account-isolated stores, authentication before reads and coordinated closure
+  and purge on logout or account switch. Never cache private API data in a
+  service worker or shared HTTP cache.
+- Pull via the existing versioned contract. Hold `through` fixed across pages,
+  apply each complete `commitCursor` group and tombstones atomically, then
+  advance the applied cursor. Keep revision and cursor strings lossless.
+  Preserve exact minor units and currency boundaries, budget date intervals,
+  subscription payment/expense linkage, and schedule occurrence semantics.
+  Renewals remain forecasts until a linked expense is recorded. [Sync contract](phase-6.2-sync.md) · [Money invariants](data-model.md#money-invariants)
+- Prefer online saves with visible pending state. Keep the original operation
+  ID and payload for an ambiguous retry in the active session. Pull after an
+  acknowledgement. On a revision conflict, pull and show the server version
+  beside the pending draft for explicit reconciliation. A revised save gets a
+  new operation ID. Reload drops unresolved in-memory drafts, so subsequent
+  sessions must reconcile against the server snapshot before offering a new save.
+- Build schedule views from synced records. Keep the separate private calendar
+  feed for external consumers and resolve any future export against the
+  verified API origin. Feed URLs carry credentials and stay out of fixtures,
+  browser storage, logs and analytics. [Calendar contract](phase-6.5-calendar.md)
+
+If replays or interrupted saves prove costly, agree on the cache and outbox
+lifecycle before introducing persistent private storage.
+
+### Web domain and installation
+
+- Today chooses an exact-month overall budget in the selected currency. Web
+  arithmetic uses BigInt and ISO minor-unit precision. Money supports budget
+  and expense editing. Subscription payments use the existing linked payment
+  operations, including correction and undo.
+- Schedule projects timed series in their stored zone and date-only records on
+  their nominal dates. The Temporal polyfill provides Java-compatible gap and
+  overlap behavior on browsers without native Temporal. Recurrence is sought
+  from the anchor within the visible date window. Agenda supports a week or a
+  month, with up to twelve overdue reminders from the last thirty days. Native
+  device alerts, Library artwork and provider lookups remain outside web sync.
+- The installable production build registers a worker that precaches a versioned
+  allowlist of public shell files. It leaves API requests on the network. Private
+  records and pending writes stay in tab memory. Reloading offline shows the
+  sign-in screen once session restoration fails.

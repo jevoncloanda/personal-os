@@ -63,3 +63,19 @@ verification record](docs/phase-6.4c-activation.md).
 The release also supports [private iCalendar subscriptions](docs/phase-6.5-calendar.md).
 The production integration was verified with synchronized Poros events in
 Glassline Today.
+
+## Poros Web
+
+Poros Web is a separate pnpm app for Today, Money, Schedule, Subscriptions,
+Library, and Settings. Signed-out visits open the sign-in screen.
+
+1. Start the [local DEV API](server/README.md#local-development) with Node 26 and
+   set `BROWSER_ORIGIN=http://127.0.0.1:5173` in `server/.env`. Use a local
+   database and enable registration to create a disposable DEV account.
+2. From the repository root, run `pnpm --dir web install --frozen-lockfile`
+   and `pnpm --dir web dev`. Open `http://127.0.0.1:5173` and sign in.
+   If you choose a different Vite port, match it in `BROWSER_ORIGIN`
+   and restart the DEV API.
+
+Run `pnpm --dir web build` to produce the installable static app in `web/dist/`.
+[Architecture](docs/architecture.md#poros-web) · [Deployment preparation](docs/phase-6.4b-production.md#poros-web-deployment-preparation)
