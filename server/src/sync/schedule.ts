@@ -39,6 +39,11 @@ export async function putEvent(
   return context.publish('events', id, data);
 }
 
+export async function deleteEvent(context: MutationContext, id: string) {
+  await context.tx.delete(events).where(context.row(events, id));
+  return context.publish('events', id, null);
+}
+
 function reminderBase(data: Reminder) {
   if (data.dueAtMillis === null) {
     localEpochDay(0, data.zoneId);

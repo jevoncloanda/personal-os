@@ -24,6 +24,9 @@ services:
 
   api-prod:
     image: ${PROD_IMAGE:?Set PROD_IMAGE}
+    build:
+      context: .
+      dockerfile: Dockerfile
     init: true
     restart: unless-stopped
     stop_grace_period: 30s
@@ -60,6 +63,9 @@ services:
 
   migrate-prod:
     image: ${PROD_IMAGE:?Set PROD_IMAGE}
+    build:
+      context: .
+      dockerfile: Dockerfile
     profiles: [maintenance]
     command: ["node", "dist/migrate.js"]
     read_only: true

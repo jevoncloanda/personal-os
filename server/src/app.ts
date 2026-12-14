@@ -6,10 +6,12 @@ import { authRoutes } from './auth/routes.js';
 import { browserRequestAllowed, isBrowserRequest } from './auth/browser.js';
 import { calendarRoutes } from './calendar/routes.js';
 import type { Config } from './config.js';
-import type { Database } from './db/client.js';
+import type { connectDatabase } from './db/client.js';
+import { googleCalendarRoutes } from './google-calendar/routes.js';
+import { createGoogleCalendarSync } from './google-calendar/service.js';
 import { syncRoutes } from './sync/routes.js';
 
-export function createApp(config: Config, db: Database, logger = true) {
+export function createApp(config: Config, db: ReturnType<typeof connectDatabase>['db'], logger = true) {
   const app = Fastify({
     logger,
     logController: new LogController({ disableRequestLogging: true }),
@@ -77,7 +79,15 @@ export function createApp(config: Config, db: Database, logger = true) {
   app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: 'Not found' }));
   app.register(rateLimit, { global: false });
   app.register(authRoutes, { prefix: '/v1', config, db });
-  app.register(syncRoutes, { prefix: '/v1', config, db });
+  const googleCalendar = config.googleCalendar && createGoogleCalendarSync(
+    db, db.$client, config.googleCalendar, config.signingKey, (message) => app.log.warn(message),
+  );
+  app.register(syncRoutes, { prefix: '/v1', config, db, googleCalendar });
+  if (googleCalendar) {
+    app.register(googleCalendarRoutes, { config, db, googleCalendar });
+    app.addHook('onListen', async () => googleCalendar.start());
+    app.addHook('preClose', () => googleCalendar.stop());
+  }
   if (config.calendarKey) app.register(calendarRoutes, { db, config, calendarKey: config.calendarKey });
 
   const ok = Type.Object({ status: Type.Literal('ok') });
@@ -89,6 +99,7 @@ export function createApp(config: Config, db: Database, logger = true) {
     try {
       await db.execute(sql`SELECT 1 FROM sync_state LIMIT 0`);
       if (config.calendarKey) await db.execute(sql`SELECT 1 FROM calendar_subscriptions LIMIT 0`);
+      if (googleCalendar) await db.execute(sql`SELECT 1 FROM google_calendar_connections LIMIT 0`);
       return reply.send({ status: 'ok' });
     } catch {
       request.log.warn('Database readiness check failed');

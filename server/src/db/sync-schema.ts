@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint, boolean, char, check, foreignKey, index, integer, jsonb, pgEnum, pgTable,
-  primaryKey, text, unique, uuid, varchar, type AnyPgColumn,
+  primaryKey, text, timestamp, unique, uniqueIndex, uuid, varchar, type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { recordKinds, type RecordData, type Recurrence } from '../sync/records.js';
 import { users } from './schema.js';
@@ -234,9 +234,18 @@ export const syncRecords = pgTable('sync_records', {
   ...recordIdentity,
   revision: exact('revision').notNull(),
   deleted: boolean().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, precision: 3 }),
+  deletedAt: timestamp('deleted_at', { withTimezone: true, precision: 3 }),
+  googleEventId: text('google_event_id'),
+  googleEtag: text('google_etag'),
+  googleUpdatedAt: timestamp('google_updated_at', { withTimezone: true, precision: 3 }),
+  googleInsertId: uuid('google_insert_id'),
+  googlePending: boolean('google_pending').notNull().default(false),
 }, (t) => [
   primaryKey({ columns: [t.userId, t.kind, t.recordId] }),
   check('sync_records_positive_revision', sql`${t.revision} > 0`),
+  uniqueIndex('sync_records_owner_google_event_idx').on(t.userId, t.googleEventId),
+  index('sync_records_google_pending_idx').on(t.userId).where(sql`${t.googlePending}`),
 ]);
 
 export const syncChanges = pgTable('sync_changes', {

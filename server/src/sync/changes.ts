@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { DatabaseTransaction } from '../db/client.js';
+import { googleCalendarConnections } from '../db/schema.js';
 import { syncChanges, syncRecords } from '../db/sync-schema.js';
 import { SyncConflict } from './conflict.js';
 import type { RecordData, RecordKind } from './records.js';
@@ -17,6 +18,7 @@ export class MutationContext {
     readonly userId: string,
     readonly initializing: boolean,
     public cursor: bigint,
+    readonly skipGooglePush = false,
   ) {}
 
   owned(table: { userId: AnyPgColumn }) {
@@ -54,11 +56,17 @@ export class MutationContext {
 
   async publish<K extends RecordKind>(kind: K, recordId: string, data: RecordData[K] | null) {
     const deleted = data === null;
+    const now = new Date();
+    const googlePending = !this.skipGooglePush && (kind === 'events' || kind === 'reminders')
+      ? sql<boolean>`exists (select 1 from ${googleCalendarConnections}
+          where ${googleCalendarConnections.userId} = ${this.userId})`
+      : false;
+    const change = { deleted, updatedAt: now, deletedAt: deleted ? now : null, googlePending };
     const [record] = await this.tx.insert(syncRecords).values({
-      userId: this.userId, kind, recordId, revision: 1n, deleted,
+      userId: this.userId, kind, recordId, revision: 1n, ...change,
     }).onConflictDoUpdate({
       target: [syncRecords.userId, syncRecords.kind, syncRecords.recordId],
-      set: { revision: sql`${syncRecords.revision} + 1`, deleted },
+      set: { revision: sql`${syncRecords.revision} + 1`, ...change },
     }).returning({ revision: syncRecords.revision });
 
     this.cursor += 1n;

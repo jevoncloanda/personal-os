@@ -74,3 +74,4 @@ For the container deployment and recovery procedure, see the
 [production runbook](../docs/phase-6.4b-production.md).
 For private calendar feed configuration and deployment requirements, see
 the [calendar subscriptions guide](../docs/phase-6.5-calendar.md).
+For the server-side integration, see the [two-way Google Calendar setup](../docs/google-calendar-sync.md).

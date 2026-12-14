@@ -36,7 +36,7 @@ export function createHarness({ calendarKey, browserOrigin } = {}) {
     assert.equal(response.headers['cache-control'], 'no-store');
     return response.json();
   }
-  return { app, pool, call, register };
+  return { app, db, pool, call, register, config };
 }
 
 export const newCredentials = () => ({

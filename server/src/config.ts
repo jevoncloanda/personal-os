@@ -43,6 +43,28 @@ export function readDatabaseUrl(
   return database.toString();
 }
 
+export const googleCalendarPath = '/api/integrations/google-calendar';
+
+function googleCalendarConfig(env: NodeJS.ProcessEnv, origin: string, deployed: boolean) {
+  const clientId = env.GOOGLE_CLIENT_ID;
+  const clientSecret = env.GOOGLE_CLIENT_SECRET_FILE
+    ? fileSecret(env.GOOGLE_CLIENT_SECRET_FILE, 'GOOGLE_CLIENT_SECRET_FILE')
+    : env.GOOGLE_CLIENT_SECRET;
+  const redirectUri = env.GOOGLE_REDIRECT_URI;
+  const key = env.GOOGLE_TOKEN_ENCRYPTION_KEY_FILE
+    ? fileSecret(env.GOOGLE_TOKEN_ENCRYPTION_KEY_FILE, 'GOOGLE_TOKEN_ENCRYPTION_KEY_FILE')
+    : env.GOOGLE_TOKEN_ENCRYPTION_KEY;
+  if (!clientId && !clientSecret && !redirectUri && !key) return undefined;
+  if (deployed && (!env.GOOGLE_CLIENT_SECRET_FILE || !env.GOOGLE_TOKEN_ENCRYPTION_KEY_FILE)) {
+    throw new Error('Use Google Calendar secret files for deployment');
+  }
+  if (!clientId || !clientSecret || !key || !/^[a-f0-9]{64}$/i.test(key) ||
+      redirectUri !== origin + googleCalendarPath + '/callback') {
+    throw new Error('Google Calendar requires a client ID, secret, 32-byte hex key and exact callback URI');
+  }
+  return { clientId, clientSecret, redirectUri, encryptionKey: Buffer.from(key, 'hex') };
+}
+
 export function readConfig(env: NodeJS.ProcessEnv = process.env) {
   const environment = env.NODE_ENV ?? 'development';
   if (!['development', 'test', 'production'].includes(environment)) {
@@ -106,6 +128,12 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
     throw new Error('Calendar token encryption requires a separate 32-byte base64url key');
   }
 
+  const googleCalendar = googleCalendarConfig(env, origin?.origin ?? `http://127.0.0.1:${port}`, deployed);
+  if (googleCalendar && (googleCalendar.encryptionKey.equals(signingKey) ||
+      (calendarKey && googleCalendar.encryptionKey.equals(calendarKey)))) {
+    throw new Error('Google Calendar token encryption requires an independent key');
+  }
+
   return {
     environment,
     host,
@@ -116,8 +144,10 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
     browserOrigin: browserOrigin?.origin,
     signingKey,
     calendarKey,
+    googleCalendar,
     allowRegistration: registration === 'true',
   };
 }
 
 export type Config = ReturnType<typeof readConfig>;
+export type GoogleCalendarConfig = NonNullable<Config['googleCalendar']>;

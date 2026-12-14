@@ -1,4 +1,4 @@
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
 export function connectDatabase(connectionString: string) {
@@ -10,5 +10,5 @@ export function connectDatabase(connectionString: string) {
   return { pool, db: drizzle(pool) };
 }
 
-export type Database = ReturnType<typeof connectDatabase>['db'];
+export type Database = NodePgDatabase;
 export type DatabaseTransaction = Parameters<Parameters<Database['transaction']>[0]>[0];

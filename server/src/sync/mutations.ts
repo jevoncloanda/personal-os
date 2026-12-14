@@ -1,11 +1,11 @@
-import { budgets, events, libraryItems } from '../db/sync-schema.js';
+import { budgets, libraryItems } from '../db/sync-schema.js';
 import type { MutationContext } from './changes.js';
 import { requireDomain } from './conflict.js';
 import type { Operation } from './contract.js';
 import { deleteEntry, putAccount, putBudget, putCategory, putEntry } from './money.js';
 import type { RecordData } from './records.js';
 import {
-  deleteCompletion, deleteReminder, putCompletion, putEvent, putReminder,
+  deleteCompletion, deleteEvent, deleteReminder, putCompletion, putEvent, putReminder,
 } from './schedule.js';
 import { mutatePayment, putSubscription } from './subscriptions.js';
 
@@ -46,9 +46,7 @@ export async function mutate(context: MutationContext, operation: Operation) {
       case 'budgets':
         await context.tx.delete(budgets).where(context.row(budgets, id));
         break;
-      case 'events':
-        await context.tx.delete(events).where(context.row(events, id));
-        break;
+      case 'events': return deleteEvent(context, id);
       case 'libraryItems':
         await context.tx.delete(libraryItems).where(context.row(libraryItems, id));
         break;

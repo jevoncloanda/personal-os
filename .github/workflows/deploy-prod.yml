@@ -1,0 +1,132 @@
+name: Deploy Poros Cloud (Production)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'server/**'
+      - 'compose*.yaml'
+      - 'poros-cloudflare.Caddyfile'
+      - 'scripts/deploy-prod.sh'
+      - '.github/workflows/deploy-prod.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify server build, migrations & tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_USER: poros_test
+          POSTGRES_PASSWORD: poros_test_password
+          POSTGRES_DB: poros_cloud_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U poros_test -d poros_cloud_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.11.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: server/.node-version
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+
+      - name: Install server dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check Drizzle migration snapshot
+        run: pnpm exec drizzle-kit check
+
+      - name: Apply database migrations
+        env:
+          DATABASE_URL: postgresql://poros_test:poros_test_password@127.0.0.1:5432/poros_cloud_test
+        run: pnpm db:migrate
+
+      - name: Build server
+        run: pnpm build
+
+      - name: Run server test suite
+        env:
+          POROS_TEST_DATABASE_URL: postgresql://poros_test:poros_test_password@127.0.0.1:5432/poros_cloud_test
+        run: pnpm test
+
+      - name: Validate deploy script syntax
+        working-directory: .
+        run: bash -n scripts/deploy-prod.sh
+
+  deploy:
+    name: Deploy to production VPS
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: prod-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Run production deploy script over SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+
+          for required in VPS_HOST VPS_USER VPS_SSH_KEY VPS_APP_DIR; do
+            if [[ -z "${!required:-}" ]]; then
+              echo "ERROR: Missing required GitHub Actions secret: $required" >&2
+              exit 1
+            fi
+          done
+
+          port="${VPS_PORT:-22}"
+          ssh_dir="$(mktemp -d "${RUNNER_TEMP}/poros-ssh.XXXXXX")"
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          chmod 700 "$ssh_dir"
+
+          printf '%s\n' "$VPS_SSH_KEY" > "$ssh_dir/id_deploy"
+          chmod 600 "$ssh_dir/id_deploy"
+
+          known_hosts="$ssh_dir/known_hosts"
+          if [[ -n "${VPS_SSH_KNOWN_HOSTS:-}" ]]; then
+            printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" > "$known_hosts"
+          else
+            ssh-keyscan -p "$port" -H "$VPS_HOST" > "$known_hosts"
+          fi
+          chmod 600 "$known_hosts"
+
+          printf -v remote_cmd 'cd %q && if [ -x ./scripts/deploy-prod.sh ]; then ./scripts/deploy-prod.sh; else bash ./scripts/deploy-prod.sh; fi' "$VPS_APP_DIR"
+          ssh \
+            -i "$ssh_dir/id_deploy" \
+            -p "$port" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$known_hosts" \
+            -o ConnectTimeout=15 \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=4 \
+            "${VPS_USER}@${VPS_HOST}" \
+            "$remote_cmd"

@@ -61,3 +61,21 @@ export const calendarSubscriptions = pgTable('calendar_subscriptions', {
 }, (table) => [
   check('calendar_token_pair', sql`(${table.tokenDigest} IS NULL) = (${table.encryptedToken} IS NULL)`),
 ]);
+
+export const googleCalendarConnections = pgTable('google_calendar_connections', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
+  googleSubject: text('google_subject').notNull(),
+  calendarId: text('calendar_id').notNull().default('primary'),
+  accessToken: text('access_token').notNull(),
+  refreshToken: text('refresh_token').notNull(),
+  tokenExpiresAt: instant('token_expires_at').notNull(),
+  syncToken: text('sync_token'),
+  lastSyncedAt: instant('last_synced_at'),
+  syncStatus: text('sync_status').$type<'idle' | 'syncing' | 'error'>().notNull().default('idle'),
+  lastError: text('last_error'),
+  createdAt: instant('created_at').notNull().defaultNow(),
+  updatedAt: instant('updated_at').notNull().defaultNow(),
+}, (table) => [
+  check('google_calendar_sync_status', sql`${table.syncStatus} IN ('idle', 'syncing', 'error')`),
+]);

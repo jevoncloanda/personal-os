@@ -4,6 +4,7 @@ import { Type } from 'typebox';
 import { createAuthenticator } from '../auth/authenticate.js';
 import { createTokenService } from '../auth/tokens.js';
 import type { Config } from '../config.js';
+import type { GoogleCalendarSync } from '../google-calendar/service.js';
 import type { Database } from '../db/client.js';
 import { SyncConflict } from './conflict.js';
 import { counter, pullQuery, pullResponse, pushBody, pushResponse } from './contract.js';
@@ -32,9 +33,11 @@ function replyConflict(error: unknown, reply: FastifyReply) {
   return reply.code(409).send({ error: error.code, ...error.details });
 }
 
-export const syncRoutes: FastifyPluginAsyncTypebox<{ db: Database; config: Config }> = async (
+export const syncRoutes: FastifyPluginAsyncTypebox<{
+  db: Database; config: Config; googleCalendar?: GoogleCalendarSync;
+}> = async (
   app,
-  { db, config },
+  { db, config, googleCalendar },
 ) => {
   const authenticate = createAuthenticator(db, createTokenService(config.signingKey));
   app.addHook('onRequest', async (_request, reply) => {
@@ -48,7 +51,13 @@ export const syncRoutes: FastifyPluginAsyncTypebox<{ db: Database; config: Confi
   }, async (request, reply) => {
     const principal = await authenticate(request);
     try {
-      return reply.send(await push(db, principal, request.body));
+      const result = await push(db, principal, request.body);
+      if (request.body.initialization?.complete || request.body.operations.some(
+        ({ kind }) => kind === 'events' || kind === 'reminders',
+      )) {
+        googleCalendar?.enqueue(principal.userId, false);
+      }
+      return reply.send(result);
     } catch (error) {
       return replyConflict(error, reply);
     }
