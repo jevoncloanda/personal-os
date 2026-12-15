@@ -1,61 +1,57 @@
 ---
-name: Poros Android
-description: Native offline personal organization in Obsidian & Electric Indigo.
+name: Poros Design System
+description: Architectural Swiss Monochrome & Signal Vermilion system shared across Poros Web, Poros Android, and Android Glance Widgets.
 colors:
-  dark-primary: "#C7BFFF"
-  dark-primary-container: "#8D7FFF"
-  dark-on-primary: "#29009F"
-  dark-canvas: "#0D0E16"
-  dark-surface: "#12131B"
-  dark-panel: "#1E1F28"
-  dark-container-low: "#1A1B23"
-  dark-container-high: "#292932"
-  dark-container-highest: "#33343D"
-  dark-text: "#E3E1ED"
-  dark-muted: "#C8C4D7"
-  dark-border: "#353443"
-  dark-secondary: "#B8AFFF"
-  dark-secondary-container: "#473C92"
-  dark-positive: "#66DBB3"
-  dark-warning: "#F0CC84"
-  dark-error: "#FFB4AB"
-  light-primary: "#4648D4"
-  light-primary-container: "#E4DFFF"
-  light-on-primary: "#FFFFFF"
-  light-canvas: "#FAF8FF"
+  dark-canvas: "#0A0A0B"
+  dark-panel: "#151517"
+  dark-surface-secondary: "#1E1E22"
+  dark-border: "#26262B"
+  dark-text: "#F4F4F5"
+  dark-muted: "#9A9AA3"
+  dark-primary-action: "#F4F4F5"
+  dark-on-primary-action: "#0A0A0B"
+  dark-signal: "#FF4B3A"
+  dark-positive: "#4ADE9F"
+  dark-warning: "#F5B14C"
+  dark-error: "#F43F5E"
+  light-canvas: "#F5F5F3"
   light-panel: "#FFFFFF"
-  light-container: "#F2F0FA"
-  light-container-low: "#F6F3FF"
-  light-container-high: "#EBE8F5"
-  light-container-highest: "#E4E0EF"
-  light-text: "#131B2E"
-  light-muted: "#585466"
-  light-border: "#E3DFEE"
-  light-secondary: "#62549B"
-  light-secondary-container: "#EEE9FF"
-  light-positive: "#006C50"
-  light-warning: "#805400"
-  light-error: "#BA1A1A"
+  light-surface-secondary: "#EBEBE7"
+  light-border: "#DFDFDA"
+  light-text: "#111113"
+  light-muted: "#66666E"
+  light-primary-action: "#111113"
+  light-on-primary-action: "#FFFFFF"
+  light-signal: "#D93829"
+  light-positive: "#1E8E5A"
+  light-warning: "#C67D14"
+  light-error: "#BE123C"
+  dev-dark-surface: "#3B291F"
+  dev-dark-panel: "#483127"
+  dev-dark-accent: "#FFBA9B"
+  dev-light-surface: "#FBEBE1"
+  dev-light-panel: "#F5DFD2"
+  dev-light-accent: "#823C26"
 typography:
-  display-small: { fontFamily: Inter, fontSize: 36sp, fontWeight: 600, lineHeight: 42sp, letterSpacing: -0.9sp, fontFeature: tnum }
-  headline-large: { fontFamily: Inter, fontSize: 28sp, fontWeight: 600, lineHeight: 34sp, letterSpacing: -0.7sp, fontFeature: tnum }
-  headline-medium: { fontFamily: Inter, fontSize: 24sp, fontWeight: 600, lineHeight: 30sp, letterSpacing: -0.5sp, fontFeature: tnum }
-  headline-small: { fontFamily: Inter, fontSize: 22sp, fontWeight: 600, lineHeight: 28sp, letterSpacing: -0.4sp, fontFeature: tnum }
-  title-large: { fontFamily: Inter, fontSize: 20sp, fontWeight: 600, lineHeight: 26sp, letterSpacing: -0.3sp, fontFeature: tnum }
-  title-medium: { fontFamily: Inter, fontSize: 16sp, fontWeight: 600, lineHeight: 22sp, letterSpacing: -0.2sp, fontFeature: tnum }
+  display-small: { fontFamily: Inter, fontSize: 34sp, fontWeight: 600, lineHeight: 40sp, letterSpacing: -0.9sp, fontFeature: tnum }
+  headline-large: { fontFamily: Inter, fontSize: 26sp, fontWeight: 600, lineHeight: 32sp, letterSpacing: -0.65sp, fontFeature: tnum }
+  headline-medium: { fontFamily: Inter, fontSize: 22sp, fontWeight: 600, lineHeight: 28sp, letterSpacing: -0.45sp, fontFeature: tnum }
+  headline-small: { fontFamily: Inter, fontSize: 20sp, fontWeight: 600, lineHeight: 26sp, letterSpacing: -0.35sp, fontFeature: tnum }
+  title-large: { fontFamily: Inter, fontSize: 18sp, fontWeight: 600, lineHeight: 24sp, letterSpacing: -0.25sp, fontFeature: tnum }
+  title-medium: { fontFamily: Inter, fontSize: 15sp, fontWeight: 600, lineHeight: 21sp, letterSpacing: -0.15sp, fontFeature: tnum }
   title-small: { fontFamily: Inter, fontSize: 14sp, fontWeight: 500, lineHeight: 20sp, letterSpacing: -0.1sp, fontFeature: tnum }
-  body-large: { fontFamily: Inter, fontSize: 16sp, fontWeight: 400, lineHeight: 24sp, letterSpacing: 0sp }
+  body-large: { fontFamily: Inter, fontSize: 15sp, fontWeight: 400, lineHeight: 22sp, letterSpacing: 0sp }
   body-medium: { fontFamily: Inter, fontSize: 14sp, fontWeight: 400, lineHeight: 20sp, letterSpacing: 0sp }
   body-small: { fontFamily: Inter, fontSize: 12sp, fontWeight: 400, lineHeight: 17sp, letterSpacing: 0.05sp }
-  label-large: { fontFamily: Inter, fontSize: 14sp, fontWeight: 500, lineHeight: 20sp, letterSpacing: -0.1sp }
+  label-large: { fontFamily: Inter, fontSize: 14sp, fontWeight: 500, lineHeight: 20sp, letterSpacing: -0.05sp }
   label-medium: { fontFamily: Inter, fontSize: 12sp, fontWeight: 500, lineHeight: 16sp, letterSpacing: 0.1sp }
-  label-small: { fontFamily: Inter, fontSize: 11sp, fontWeight: 500, lineHeight: 16sp, letterSpacing: 0.1sp }
+  label-small: { fontFamily: Inter, fontSize: 11sp, fontWeight: 500, lineHeight: 15sp, letterSpacing: 0.15sp }
 rounded:
-  extra-small: 8dp
-  small: 12dp
-  medium: 16dp
-  large: 16dp
-  extra-large: 24dp
+  extra-small: 6dp
+  small: 8dp
+  medium: 10dp
+  large: 12dp
+  extra-large: 16dp
 spacing:
   detail: 4dp
   compact: 8dp
@@ -64,105 +60,77 @@ spacing:
   content: 20dp
   wide: 24dp
 components:
-  card-dark: { backgroundColor: "{colors.dark-panel}", textColor: "{colors.dark-text}", rounded: "{rounded.large}", padding: "{spacing.content}" }
-  card-light: { backgroundColor: "{colors.light-panel}", textColor: "{colors.light-text}", rounded: "{rounded.large}", padding: "{spacing.content}" }
-  editor-save: { rounded: "{rounded.medium}", height: 52dp, typography: "{typography.label-large}" }
-  field: { rounded: "{rounded.small}" }
-  ledger-row: { rounded: "{rounded.medium}", padding: 14dp }
-  icon-badge: { rounded: "{rounded.small}", size: 36dp }
+  card-dark: { backgroundColor: "{colors.dark-panel}", borderColor: "{colors.dark-border}", textColor: "{colors.dark-text}", rounded: "{rounded.large}", padding: "{spacing.section}" }
+  card-light: { backgroundColor: "{colors.light-panel}", borderColor: "{colors.light-border}", textColor: "{colors.light-text}", rounded: "{rounded.large}", padding: "{spacing.section}" }
+  primary-action-dark: { backgroundColor: "{colors.dark-primary-action}", textColor: "{colors.dark-on-primary-action}", rounded: "{rounded.small}", height: 48dp }
+  primary-action-light: { backgroundColor: "{colors.light-primary-action}", textColor: "{colors.light-on-primary-action}", rounded: "{rounded.small}", height: 48dp }
+  field: { rounded: "{rounded.small}", borderWidth: 1dp }
+  ledger-row: { borderBottomWidth: 1dp, padding: 12dp }
+  icon-badge: { rounded: "{rounded.extra-small}", size: 34dp }
 ---
 
-# Poros Android Design System
+# Poros Design System
 
 ## Overview
 
-**Creative North Star — Obsidian & Electric Indigo**
+**Creative North Star — Swiss Monochrome & Signal Vermilion**
 
-Poros uses charcoal tonal layers, restrained indigo actions, compact information groups and clear financial figures. Light mode carries the same shared native Compose components onto a pale canvas with white panels.
+Poros is an architectural, Braun and Nothing OS-inspired Swiss utilitarian personal operating system. Ninety-five percent of every surface is crisp monochrome: disciplined grid alignment, hairline `1px` / `1dp` borders, flat tonal layering, and tabular numerals (`tnum` / `tabular-nums`) for every IDR amount, date, and timestamp.
 
 **Key Characteristics**
 
-- Signature dark appearance with paired light semantic roles.
-- Flat rounded panels and bundled Inter/Lucide assets.
-- Native Material 3 navigation, controls, sheets and editors.
+- **Signature Dark Mode** (`#0A0A0B` obsidian canvas, `#151517` elevated panels, `#26262B` hairlines) paired with **Warm Architectural Paper Light Mode** (`#F5F5F3` canvas, `#FFFFFF` panels, `#DFDFDA` hairlines).
+- **High-Contrast Monochrome Actions:** Primary buttons use `#F4F4F5` fill with `#0A0A0B` ink in dark mode, and `#111113` fill with `#FFFFFF` ink in light mode — never loud colored slabs.
+- **Surgical Signal Vermilion:** `#FF4B3A` (dark) and `#D93829` (light) are reserved strictly for the Poros axis core, active status indicators, primary budget progress emphasis, and active navigation accents.
+- **Tighter Geometry:** Crisp `8–12dp` (`8–12px`) corners on panels and cards, `6–8dp` (`6–8px`) on inputs, controls, and buttons. No oversized pill containers, decorative gradients, glows, or drop shadows.
 
-Approved dark screens lead visual decisions, followed by light screens and consolidated reference prose. The extracted tokens above describe the current implementation. [Reference package](design/poros-stitch/README.md)
+## Color Architecture
 
-## Colors
+### Surface & Ink Tokens
 
-### Primary
+| Role | Dark Mode (Signature) | Light Mode (Warm Paper) | Usage |
+|---|---|---|---|
+| Canvas | `#0A0A0B` | `#F5F5F3` | Screen background, shell base |
+| Elevated Surface / Panel | `#151517` | `#FFFFFF` | Cards, panels, dialogs, navigation rails |
+| Secondary / Interactive Surface | `#1E1E22` | `#EBEBE7` | Inputs, segmented tracks, pressed states, secondary badges |
+| Hairline Border / Divider | `#26262B` | `#DFDFDA` | `1px`/`1dp` panel borders, ledger dividers, field outlines |
+| Primary Text | `#F4F4F5` | `#111113` | Headings, values, active labels |
+| Secondary Text | `#9A9AA3` | `#66666E` | Metadata, captions, inactive icons/labels |
+| Primary Action | `#F4F4F5` / `#0A0A0B` | `#111113` / `#FFFFFF` | Save, primary CTA, active segmented selection |
+| Signal Accent (Vermilion) | `#FF4B3A` | `#D93829` | Poros core, active nav indicator, budget progress, live dots |
 
-Electric Indigo identifies actions, selection and progress. Dark primary is pale indigo for legibility, with stronger violet in its container role. Light primary supplies the deeper action color.
+### Semantic Status Tokens (Distinct from Vermilion)
 
-### Secondary
+| Status | Dark Mode | Light Mode | Rule |
+|---|---|---|---|
+| Success / Under-budget / Synced | `#4ADE9F` | `#1E8E5A` | Income figures, positive net, synced status |
+| Warning / Approaching Cap | `#F5B14C` | `#C67D14` | 80%+ budget threshold, pending sync, overdue caution |
+| Destructive / Over-budget / Error | `#F43F5E` | `#BE123C` | Always paired with explicit icon or label so it never reads as Signal Vermilion |
 
-Violet supporting accents group secondary actions. Positive green identifies income and favorable financial states. Warning and error roles accompany explicit status text.
+### Poros DEV Variant (`com.jevon.personalos.dev`)
 
-### Neutral
-
-Obsidian canvas and charcoal containers establish dark hierarchy. Light mode uses a pale canvas, white panels and cool muted text. Fields use shared panel and border roles.
-
-**The Stable Indigo Rule.** Optional Android wallpaper colors customize supporting secondary and tertiary roles while preserving Poros primary, surfaces and financial positive color.
-
-**The Semantic Pair Rule.** Use Material color/content pairs and shared panel roles across both themes.
+Production (`com.jevon.personalos`) owns Swiss Monochrome & Signal Vermilion across the app, logo, and all 4 widgets. To keep DEV widgets unmistakable on Samsung home screens, **Poros DEV** retains its **Warm Chocolate & Terracotta** widget color palette while sharing the revamped Swiss widget layout, typography, hairline spacing, and plain `"Quick Expense"` header (no redundant DEV badge):
+- **Dark:** `#3B291F` surface, `#483127` panel, `#614538` hairline, `#FFBA9B` Terracotta accent, `#633B2C` action tile, `#FFF0E7` primary ink.
+- **Light:** `#FBEBE1` surface, `#F5DFD2` panel, `#DFC2B2` hairline, `#823C26` Terracotta accent, `#8B422B` action tile, `#301C16` primary ink.
 
 ## Typography
 
-Bundled variable Inter supplies explicit regular, medium and semibold instances with optical size (14sp) and system glyph fallback. The frontmatter records reused screen roles. Theme.kt additionally defines displayLarge (48/56sp) and displayMedium (42/48sp), both semibold with tabular figures.
+- **Primary Family:** Bundled variable **Inter** (`@fontsource-variable/inter` on Web, `inter_variable.ttf` on Android) with crisp weight contrast (`400` / `500` / `600`).
+- **Monospace Accent:** Clean monospace (`ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace` on Web; `FontFamily.Monospace` on Android) reserved strictly for technical identifiers, tabular micro-metadata, timestamps, and calendar feed/sync codes.
+- **Tabular Numerals:** `font-variant-numeric: tabular-nums` (Web) and `fontFeatureSettings = "tnum"` (Android) on every IDR currency figure, date, time, progress count, and budget percentage.
+- **Hierarchy by Scale, Weight & Space:** No uppercase kicker spam above headings, no gradient text, no color fills to manufacture hierarchy.
 
-Display-small serves balances and amount entry. Headlines introduce screens and financial summaries. Titles organize cards and rows. Body text carries descriptions and metadata. Labels serve actions and navigation. Display, headline and title styles enable tabular figures.
+## Layout & Component Primitives
 
-**The Financial Meaning Rule.** Retain currency, period and recorded-versus-upcoming meaning beside financial amounts.
+- **Flat Hairline Panels (`PorosCard` / `.poros-panel`):** Zero shadow elevation, `1dp`/`1px` hairline border (`#26262B` dark / `#DFDFDA` light), `10–12px` radius. Never nest cards inside cards.
+- **Ledgers & Tables:** Full-width rows separated by hairline horizontal dividers instead of stacked boxes; right-aligned tabular IDR values; crisp inline actions.
+- **Inputs & Segmented Controls:** Compact `6–8px` rounded rectangles on Secondary Surface with `1px` hairline borders and crisp focus states. Touch targets remain `>= 48dp` on Android and `>= 40px` on Web.
+- **Navigation:**
+  - **Web:** Hairline-bordered collapsible desktop sidebar + mobile top bar and bottom navigation with a crisp Signal Vermilion active indicator bar/dot and monochrome active typography.
+  - **Android:** Hairline top-bordered bottom navigation bar (`600dp+` rail) with Signal Vermilion active indicator pip and monochrome active label/icon, plus a crisp high-contrast Quick Add action button.
+- **Progressive Disclosure:** Preserve budget-first Money defaults, integer-minor-unit IDR formatting, and "More options" disclosure on Expense, Reminder, and Event editors across Web and Android.
+- **Glance Widgets:** All 4 widgets (**Quick Expense**, **Budget Tracker**, **Today Overview**, **Upcoming Schedule**) share flat hairline monochrome containers, tabular figures, and surgical Vermilion emphasis on Production (Warm Chocolate & Terracotta on DEV), matched 1:1 by regenerated light/dark Samsung picker previews.
 
-## Layout
+## Brand Mark
 
-Screens commonly use horizontal content padding (20dp), section gaps (16dp), row gaps (12dp) and compact gaps (8dp). PorosCard defaults to content padding (20dp) with internal gaps (8dp). Compact card variants use (16dp).
-
-Five destinations remain visible in bottom navigation. The shell switches to a rail at (600dp). Today uses two columns at (720dp). Money actions use a weighted row at widths of at least (300dp) with font scale at most (1.15), then wrap. Above font scale (1.3), ledger amounts stack and Quick Add tiles become one column. Native insets, scrolling and IME padding protect editor content and actions.
-
-At font scale at most (1.15), Library groups Media, Status and Sort into a horizontally scrollable compact toolbar, and Settings groups System, Light and Dark into native segmented buttons. Larger text uses stacked full-width Library choices and Settings radio rows.
-
-## Elevation & Depth
-
-PorosCard has zero native shadow elevation. Tonal contrast separates panels from the solid canvas. Bottom navigation has zero tonal elevation. Floating actions, sheets, dialogs and control feedback retain native Material behavior.
-
-**The Tonal Layer Rule.** Establish hierarchy through shared canvas and container roles with flat resting cards.
-
-## Shapes
-
-The shared shape scale is defined in the frontmatter. Cards and primary editor actions use medium/large corners. Fields and icon badges use small corners. Material supplies pill silhouettes for relevant controls and overlay geometry.
-
-The Poros mark uses a central core and segmented orbit. Standalone native vectors supply adaptive and monochrome launcher assets.
-
-## Components
-
-- **Cards and rows** use PorosCard and LedgerRow. Ledger rows merge semantics, carry a leading badge, and pair title/amount with muted detail.
-- **Buttons** use Material filled, tonal, outlined and text variants. Editor Save is full-width with minimum height (52dp). Money actions retain minimum height (48dp), with Expense using primary fill and its paired content color.
-- **Fields** use rounded Material controls with semantic focus/error states. Reminder and event titles use prominent transparent fields. Compact date/time trigger rows open native pickers. Amount input uses display-small and a decimal keyboard. Technical date input is available inside the picker when needed.
-- **Navigation** uses five labeled destinations, outline icons (22dp), primary selected content and a primary indicator at (12% alpha). A separate floating Quick Add opens the native bottom sheet. Subscriptions remain reachable through Money and related dashboard links.
-- **Quick Add** emphasizes Expense, Reminder and Event tiles, followed by Income, Transfer, Subscription and Library routes. Tiles wrap with larger text. The scrolling sheet uses surface-container-low.
-- **Editors** use full-screen native dialogs with themed app bars, scrolling fields, IME handling and a bottom Save action. More options summarizes active optional values and preserves collapsed draft state. Validation errors reveal its fields. Saved-record notification timing is available there after draft changes are saved. Read-only transaction detail exposes a separate edit action.
-- **Progress** uses primary for budget consumption and error for overspending, with explicit amounts/status. Shared financial tracks are (7dp), category tracks (5dp).
-- **Summary groups** keep Today's financial heading, budget summary and chooser in one focal card with padding (16dp) and internal gaps (4dp). Its header pairs This month with an ExpandMore IconButton labeled “Choose Today budget” and a Money action. Priorities, upcoming payments and Library use open section layouts with compact empty states. Money previews one overall budget and one category limit, with the complete list available through Manage.
-- **Choices and filters** use native menus and tonal selection rows. Compact Choice controls retain minimum height (48dp) with horizontal padding (12dp). Money section tabs wrap to keep every label visible. Schedule groups previous/next date controls and Today in one row, with horizontally scrolling domain and completed-state chips below. Event rows pair the calendar icon directly with the title.
-- **System bars** resolve the nearest dialog-window ancestor, falling back to the Activity window. Contrast applies through the owning window decor, with posted reapplication after composition and focus dispatch.
-- **Icons** use locally bundled Lucide vectors on a 24-unit grid with rounded (1.75-unit) strokes. Material retains control-state glyphs.
-
-## Do's and Don'ts
-
-### Do
-
-- **Do** consume shared theme roles and Poros primitives for both appearances.
-- **Do** use bundled Inter, outline vectors, native focus feedback and accessible labels.
-- **Do** retain wrapping, touch targets, system insets and scrollable editors.
-- **Do** preserve currency-specific totals and explicit financial and schedule status.
-
-### Don't
-
-- **Don't** introduce repeated glowing borders or excessive decorative effects.
-- **Don't** substitute icon-font glyphs for the shared vector family.
-- **Don't** turn fictional reference content into product capabilities.
-
-Source evidence is Theme.kt, VisualSystem.kt, PersonalOsApp.kt, QuickAdd.kt, SettingsScreen.kt, MoneyEditors.kt, MoneyOverview.kt, MoneyScreen.kt, TodayScreen.kt, LibraryScreen.kt, ScheduleScreen.kt and AppIcons.kt under `app/src/main/java/com/jevon/personalos/ui/`, plus launcher resources. Native implementation and verification are recorded separately. [Implementation handover](poros-redesign-handover.md)
-
-Not canonized or repaired in this documentation pass — decorative Quick Add subtitle copy remains local to that sheet. Device/reference parity and accessibility verification belong to the implementation review.
+See [docs/design/poros-logo/README.md](design/poros-logo/README.md) for canonical SVG masters, Android adaptive/monochrome/DEV VectorDrawables, and Web/PWA icon assets.

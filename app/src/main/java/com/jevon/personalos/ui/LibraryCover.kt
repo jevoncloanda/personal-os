@@ -46,10 +46,13 @@ internal fun LibraryCover(
         LibraryKind.BOOK -> AppIcons.MenuBook
         else -> AppIcons.Movie
     }
-    Surface(modifier = modifier.size(64.dp, 96.dp).clip(MaterialTheme.shapes.small),
+    val tones = LocalAtmosphere.current
+    Surface(
+        modifier = modifier.size(64.dp, 96.dp).clip(MaterialTheme.shapes.small),
         shape = MaterialTheme.shapes.small,
-        color = if (detailedFallback) MaterialTheme.colorScheme.surfaceContainerHigh
-            else MaterialTheme.colorScheme.secondaryContainer) {
+        color = tones.surfaceSecondary,
+        border = androidx.compose.foundation.BorderStroke(1.dp, tones.border),
+    ) {
         if (image != null) Image(image, contentDescription = null, contentScale = ContentScale.Crop)
         else if (detailedFallback) BoxWithConstraints(contentAlignment = Alignment.Center) {
             val showInitials = maxHeight >= 96.dp && maxWidth >= 64.dp
@@ -60,15 +63,15 @@ internal fun LibraryCover(
                         .mapNotNull { it.firstOrNull()?.toString() }.joinToString("")
                         .uppercase(Locale.ROOT),
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                 )
-                Icon(fallbackIcon, contentDescription = null, modifier = Modifier.size(28.dp),
-                    tint = MaterialTheme.colorScheme.primary)
+                Icon(fallbackIcon, contentDescription = null, modifier = Modifier.size(26.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else Box(contentAlignment = Alignment.Center) {
-            Icon(fallbackIcon, contentDescription = null, modifier = Modifier.size(28.dp),
-                tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Icon(fallbackIcon, contentDescription = null, modifier = Modifier.size(26.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

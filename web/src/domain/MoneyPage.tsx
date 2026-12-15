@@ -90,8 +90,8 @@ export function MoneyPage({
               )}
             </dl>
             {allocation !== null && (
-              <div className="budget-track monthly-track">
-                <div className="budget-labels"><span>{percent}% of budget used</span></div>
+              <div className="budget-track monthly-track" data-state={remaining !== null && remaining < 0n ? 'over' : percent >= 85 ? 'warn' : 'ok'}>
+                <div className="budget-labels"><span>{percent}% of budget used</span><span>{currency}</span></div>
                 <progress max={100} value={Math.min(percent, 100)} aria-label={`Budget utilization, ${percent}%`} />
               </div>
             )}

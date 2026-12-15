@@ -1,5 +1,7 @@
 package com.jevon.personalos.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
@@ -11,7 +13,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -76,29 +80,15 @@ fun MoneyScreen(model: MoneyViewModel, requested: String?, handled: () -> Unit, 
                     val sections = listOf("Overview", "History", "Accounts", "Budgets", "Categories")
                     FlowRow(
                         Modifier.fillMaxWidth().selectableGroup(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         sections.forEach { label ->
-                            TextButton(
+                            PorosChip(
+                                label = label,
+                                selected = section == label,
                                 onClick = { section = label },
-                                modifier = Modifier.heightIn(min = 48.dp).semantics {
-                                    selected = section == label
-                                    role = androidx.compose.ui.semantics.Role.Tab
-                                },
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.textButtonColors(
-                                    containerColor = if (section == label)
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                    else androidx.compose.ui.graphics.Color.Transparent,
-                                    contentColor = if (section == label)
-                                        MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                ),
-                            ) {
-                                Text(label, style = MaterialTheme.typography.labelMedium)
-                            }
+                            )
                         }
                     }
                 }
@@ -201,9 +191,13 @@ fun MoneyScreen(model: MoneyViewModel, requested: String?, handled: () -> Unit, 
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SectionHeading("History · ${data.count} this month", "Filters", { showFilters = true })
                                 SearchField("Search notes, account, category", filter.search) { model.setFilter(filter.copy(search = it, page = 0)) }
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     (listOf("" to "All") + EntryKind.entries.map { it.name to it.name.lowercase().replaceFirstChar(Char::uppercase) }).forEach { (kind, label) ->
-                                        FilterChip(selected = filter.kind == kind, onClick = { model.setFilter(filter.copy(kind = kind, page = 0)) }, label = { Text(label) })
+                                        PorosChip(
+                                            label = label,
+                                            selected = filter.kind == kind,
+                                            onClick = { model.setFilter(filter.copy(kind = kind, page = 0)) },
+                                        )
                                     }
                                 }
                                 val selected = listOfNotNull(filter.kind.ifBlank { null }?.lowercase()?.replaceFirstChar(Char::uppercase),
@@ -238,16 +232,19 @@ fun MoneyScreen(model: MoneyViewModel, requested: String?, handled: () -> Unit, 
                     }
                 }
             }
-            if (showFilters) ModalBottomSheet(onDismissRequest = { showFilters = false }) {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (showFilters) ModalBottomSheet(
+                onDismissRequest = { showFilters = false },
+                containerColor = MaterialTheme.colorScheme.background,
+            ) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("History filters", style = MaterialTheme.typography.titleLarge)
                     Choice("Kind", filter.kind, listOf("" to "All kinds") + EntryKind.entries.map { it.name to it.name.lowercase().replaceFirstChar(Char::uppercase) }) { model.setFilter(filter.copy(kind = it, page = 0)) }
                     Choice("Account", filter.account, listOf("" to "All accounts") + data.accounts.map { it.account.id to it.account.name }) { model.setFilter(filter.copy(account = it, page = 0)) }
                     Choice("Category", filter.category, listOf("" to "All categories") + data.categories.map { it.id to it.name }) { model.setFilter(filter.copy(category = it, page = 0)) }
                     Choice("Currency", filter.currency, listOf("" to "All currencies") + (data.accounts.map { it.account.currencyCode } + data.totals.map { it.currencyCode }).distinct().sorted().map { it to it }) { model.setFilter(filter.copy(currency = it, page = 0)) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { model.setFilter(filter.copy(kind = "", account = "", category = "", currency = "", page = 0)) }) { Text("Reset filters") }
-                        Button(onClick = { showFilters = false }) { Text("Show results") }
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PorosSecondaryButton("Reset filters", { model.setFilter(filter.copy(kind = "", account = "", category = "", currency = "", page = 0)) }, Modifier.weight(1f))
+                        PorosPrimaryButton("Show results", { showFilters = false }, Modifier.weight(1f))
                     }
                 }
             }
@@ -405,19 +402,51 @@ internal fun FinancialEmptyState(title: String, detail: String) {
     }
 }
 
-@Composable internal fun Choice(label: String, value: String, options: List<Pair<String, String>>, enabled: Boolean = true, compact: Boolean = false, choose: (String) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    val markDirty = LocalMarkDraftDirty.current
-    Box {
-        FilledTonalButton(onClick = { expanded = true }, enabled = enabled, shape = MaterialTheme.shapes.small,
-            colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, contentColor = MaterialTheme.colorScheme.onSurface),
-            contentPadding = PaddingValues(horizontal = if (compact) 12.dp else 16.dp, vertical = 8.dp),
-            modifier = (if (compact) Modifier else Modifier.fillMaxWidth()).heightIn(min = 48.dp)) {
-            Text("$label: ${options.firstOrNull { it.first == value }?.second ?: "Choose"}", if (compact) Modifier else Modifier.weight(1f))
-            Icon(AppIcons.ExpandMore, null, Modifier.padding(start = 8.dp).size(18.dp))
+@Composable
+internal fun Choice(
+    label: String,
+    value: String,
+    options: List<Pair<String, String>>,
+    enabled: Boolean = true,
+    compact: Boolean = false,
+    choose: (String) -> Unit,
+) {
+    var choosing by rememberSaveable(label) { mutableStateOf(false) }
+    val selectedText = options.firstOrNull { it.first == value }?.second ?: "Choose"
+    val tones = LocalAtmosphere.current
+    if (compact) {
+        val shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+        Row(
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .clip(shape)
+                .background(tones.panel, shape)
+                .border(1.dp, tones.border, shape)
+                .porosClickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button) { choosing = true }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(selectedText, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+            Icon(AppIcons.ExpandMore, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        DropdownMenu(expanded && enabled, onDismissRequest = { expanded = false }, modifier = Modifier.heightIn(max = 360.dp)) {
-            options.forEach { (key, title) -> DropdownMenuItem(text = { Text(title) }, onClick = { expanded = false; if (key != value) markDirty(); choose(key) }) }
-        }
+    } else {
+        PorosSelectionRow(
+            label = label,
+            value = selectedText,
+            enabled = enabled,
+            onClick = { choosing = true },
+        )
+    }
+    if (choosing) {
+        EntrySelectionSheet(
+            title = label,
+            selected = value,
+            options = options,
+            enabled = enabled,
+            dismiss = { choosing = false },
+            choose = choose,
+        )
     }
 }

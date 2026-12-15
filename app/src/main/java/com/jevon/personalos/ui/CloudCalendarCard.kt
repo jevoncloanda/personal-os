@@ -41,14 +41,15 @@ internal fun CloudCalendarCard(userId: String, ui: CloudUiState, model: CloudVie
         CloudHeading("Calendar integration")
         CloudDetail("Subscribe in another calendar app. Anyone with the private URL can read the records you include.")
         if (!expanded) {
-            OutlinedButton(
+            PorosSecondaryButton(
+                label = "Manage calendar subscription",
                 onClick = { expanded = true; model.loadCalendar() },
                 enabled = !ui.busy,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Manage calendar subscription") }
+            )
         } else if (current == null) {
             if (ui.busy) CloudDetail("Loading calendar settings…")
-            else TextButton(onClick = model::loadCalendar) { Text("Retry calendar settings") }
+            else PorosTextAction("Retry calendar settings", model::loadCalendar)
         } else {
             CloudDetail(if (current.enabled) "Subscription enabled" else "Subscription disabled")
             val options = choice ?: current.options
@@ -62,18 +63,19 @@ internal fun CloudCalendarCard(userId: String, ui: CloudUiState, model: CloudVie
                 choice = options.copy(includeRenewals = it)
             }
             if (!current.enabled || options != current.options) {
-                Button(
+                PorosPrimaryButton(
+                    label = if (current.enabled) "Save calendar settings" else "Enable calendar subscription",
                     onClick = { model.saveCalendar(options) },
                     enabled = !ui.busy,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (current.enabled) "Save calendar settings" else "Enable calendar subscription") }
+                )
             }
             current.feedUrl?.let { url ->
-                OutlinedButton(
+                PorosSecondaryButton(
+                    label = "Copy subscription URL",
                     onClick = {
                         val clip = ClipData.newPlainText("Poros calendar subscription", url)
                         clip.description.extras = PersistableBundle().apply {
-                            // Android 13 recognizes this key and hides the clipboard preview.
                             putBoolean("android.content.extra.IS_SENSITIVE", true)
                         }
                         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
@@ -81,14 +83,10 @@ internal fun CloudCalendarCard(userId: String, ui: CloudUiState, model: CloudVie
                     },
                     enabled = !ui.busy,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Copy subscription URL") }
+                )
                 if (copied) CloudDetail("Private calendar URL copied.")
-                TextButton(onClick = { confirm = CalendarChange.REGENERATE }, enabled = !ui.busy) {
-                    Text("Regenerate URL")
-                }
-                TextButton(onClick = { confirm = CalendarChange.DISABLE }, enabled = !ui.busy) {
-                    Text("Disable subscription")
-                }
+                PorosTextAction("Regenerate URL", { confirm = CalendarChange.REGENERATE }, enabled = !ui.busy)
+                PorosTextAction("Disable subscription", { confirm = CalendarChange.DISABLE }, enabled = !ui.busy)
             }
         }
     }
@@ -123,7 +121,7 @@ private fun CalendarToggle(label: String, checked: Boolean, enabled: Boolean, ch
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label)
-        Switch(
+        PorosSwitch(
             checked = checked,
             onCheckedChange = change,
             enabled = enabled,

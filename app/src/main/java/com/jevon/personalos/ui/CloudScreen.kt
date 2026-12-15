@@ -176,42 +176,32 @@ private fun CloudCredentialsForm(
             if (needsSignIn) "Sign in to restore the connection. Your records stay on this device."
             else "Your records stay on this device when you connect.",
         )
-        OutlinedTextField(
+        PorosTextField(
+            label = "Email",
             value = email,
             onValueChange = { if (it.length <= 254) email = it },
-            modifier = Modifier.fillMaxWidth(),
             enabled = !busy,
-            singleLine = true,
-            label = { Text("Email") },
-            shape = MaterialTheme.shapes.small,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
         )
-        OutlinedTextField(
+        PorosTextField(
+            label = "Password",
             value = password,
             onValueChange = {
                 if (Character.codePointCount(it, 0, it.length) <= CloudPasswordMaximum) password = it
             },
-            modifier = Modifier.fillMaxWidth(),
             enabled = !busy,
-            singleLine = true,
-            label = { Text("Password") },
-            shape = MaterialTheme.shapes.small,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             visualTransformation = PasswordVisualTransformation(),
-            supportingText = if (create) ({
-                Text("Use 8–128 characters, including a letter and a number.")
-            }) else null,
+            supportingText = if (create) "Use 8–128 characters, including a letter and a number." else null,
         )
-        OutlinedTextField(
+        PorosTextField(
+            label = "Device name",
             value = name,
             onValueChange = { if (it.length <= 80) name = it },
-            modifier = Modifier.fillMaxWidth(),
             enabled = !busy,
-            singleLine = true,
-            label = { Text("Device name") },
-            shape = MaterialTheme.shapes.small,
         )
-        Button(
+        PorosPrimaryButton(
+            label = if (create) "Create account" else "Sign in",
             onClick = {
                 val submitted = password
                 password = ""
@@ -219,18 +209,18 @@ private fun CloudCredentialsForm(
             },
             enabled = ready && !busy,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            shape = MaterialTheme.shapes.medium,
-        ) { Text(if (create) "Create account" else "Sign in") }
+        )
         if (registrationAllowed) {
-            TextButton(
-                enabled = !busy,
-                onClick = {
+            PorosTextAction(
+                if (create) "Back to sign in" else "Create account",
+                {
                     password = ""
                     creating = !create
                 },
-            ) { Text(if (create) "Back to sign in" else "Create account") }
+                enabled = !busy,
+            )
         } else if (canRetry) {
-            TextButton(enabled = !busy, onClick = checkConnection) { Text("Check connection") }
+            PorosTextAction("Check connection", checkConnection, enabled = !busy)
         }
     }
 }
@@ -258,14 +248,14 @@ private fun CloudAccountCard(
             CloudDetail("Current device")
             Text(connection.deviceName, style = MaterialTheme.typography.titleMedium)
         }
-        OutlinedButton(
+        PorosSecondaryButton(
+            label = if (devicesVisible) "Hide devices" else "Manage devices",
             onClick = manageDevices,
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.small,
-        ) { Text(if (devicesVisible) "Hide devices" else "Manage devices") }
-        if (!verified) TextButton(onClick = checkConnection, enabled = !busy) { Text("Check connection") }
-        TextButton(onClick = signOut, enabled = !busy) { Text("Sign out") }
+        )
+        if (!verified) PorosTextAction("Check connection", checkConnection, enabled = !busy)
+        PorosTextAction("Sign out", signOut, enabled = !busy, color = MaterialTheme.colorScheme.error)
     }
 }
 

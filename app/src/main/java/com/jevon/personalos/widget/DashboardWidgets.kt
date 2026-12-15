@@ -51,9 +51,10 @@ import java.time.format.DateTimeFormatter
 
 private val surface = ColorProvider(R.color.widget_surface)
 private val panel = ColorProvider(R.color.widget_panel)
+private val border = ColorProvider(R.color.widget_border)
 private val text = ColorProvider(R.color.widget_text)
 private val muted = ColorProvider(R.color.widget_muted)
-private val indigo = ColorProvider(R.color.widget_accent)
+private val signal = ColorProvider(R.color.widget_accent)
 private val error = ColorProvider(R.color.widget_error)
 private val track = ColorProvider(R.color.widget_progress_track)
 private val positive = ColorProvider(R.color.dashboard_positive)
@@ -174,7 +175,7 @@ private fun ColumnScope.BudgetContent(data: DashboardData, layout: DashboardLayo
         WidgetHeader("Budget")
         Column(GlanceModifier.fillMaxWidth().defaultWeight(),
             verticalAlignment = Alignment.CenterVertically) {
-            WidgetText("Set up a budget", color = indigo, size = 22, bold = true, lines = 2)
+            WidgetText("Set up a budget", color = text, size = 20, bold = true, lines = 2)
             if (!layout.short) {
                 Gap(8)
                 WidgetText("Choose your spending limit in Budget Management.",
@@ -241,10 +242,15 @@ private fun Remaining(summary: BudgetSummary, size: Int, compact: Boolean = fals
 
 @Composable
 private fun BudgetProgress(summary: BudgetSummary) {
+    val barColor = when {
+        summary.remainingMinor < 0 -> error
+        summary.fraction >= 0.85f -> warning
+        else -> signal
+    }
     LinearProgressIndicator(
-        progress = summary.fraction,
-        modifier = GlanceModifier.fillMaxWidth().height(12.dp),
-        color = if (summary.remainingMinor < 0) error else indigo,
+        progress = summary.fraction.coerceIn(0f, 1f),
+        modifier = GlanceModifier.fillMaxWidth().height(8.dp).cornerRadius(4.dp),
+        color = barColor,
         backgroundColor = track,
     )
 }
@@ -256,7 +262,10 @@ private fun TodayContent(context: Context, data: DashboardData, layout: Dashboar
         WidgetText(date.dayOfMonth.toString(), size = if (layout.short) 32 else 44, bold = true)
         Spacer(GlanceModifier.width(10.dp))
         Column(GlanceModifier.defaultWeight()) {
-            WidgetTitle(date.format(DateTimeFormatter.ofPattern(if (layout.compact) "EEE" else "EEEE")))
+            WidgetTitle(
+                date.format(DateTimeFormatter.ofPattern(if (layout.compact) "EEE" else "EEEE")),
+                accentDot = true,
+            )
             WidgetText(date.format(DateTimeFormatter.ofPattern("MMM yyyy")), color = muted, size = 12)
         }
     }
@@ -305,7 +314,7 @@ private fun TodayItem(
 ) {
     Column(GlanceModifier.fillMaxWidth()
         .clickable(dashboardAction(context, "schedule", item.target))) {
-        WidgetText(detail, color = indigo, size = 12)
+        WidgetText(detail, color = muted, size = 12)
         WidgetText(item.title, size = titleSize, bold = true)
     }
 }
@@ -345,7 +354,7 @@ private fun ColumnScope.ScheduleContent(context: Context, data: DashboardData, l
                 Column(GlanceModifier.fillMaxWidth()) {
                     AgendaRow(context, item, GlanceModifier.fillMaxWidth(),
                         compact = layout.compact, minimal = false)
-                    Box(GlanceModifier.fillMaxWidth().height(1.dp).background(track)) {}
+                    Box(GlanceModifier.fillMaxWidth().height(1.dp).background(border)) {}
                 }
             }
         }
@@ -369,7 +378,7 @@ private fun AgendaRow(
 ) {
     val subscription = item.target.domain == "SUBSCRIPTION"
     val accent = when (item.target.domain) {
-        "EVENT" -> indigo
+        "EVENT" -> signal
         "SUBSCRIPTION" -> positive
         else -> warning
     }

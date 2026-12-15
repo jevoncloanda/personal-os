@@ -109,10 +109,11 @@ fun LibraryScreen(model: LibraryViewModel, requested: String? = null, handled: (
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         (listOf("" to "All media") + LibraryKind.entries.map { it.name to mediaLabel(it) }).forEach { (kind, label) ->
-                            FilterChip(selected = filter.kind == kind,
+                            PorosChip(
+                                label = label,
+                                selected = filter.kind == kind,
                                 onClick = { model.setFilter(filter.copy(kind = kind, page = 0)) },
-                                label = { Text(label) }, shape = CircleShape,
-                                modifier = Modifier.heightIn(min = 48.dp))
+                            )
                         }
                     }
                     val compact = LocalDensity.current.fontScale <= 1.15f
@@ -228,12 +229,11 @@ internal fun LibraryRow(
                 if (!featured) Icon(AppIcons.ChevronRight, null, Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (update != null) FilledTonalButton(
+            if (update != null) PorosSecondaryButton(
+                label = "Update progress",
                 onClick = update,
-                modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp),
-                shape = MaterialTheme.shapes.small,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            ) { Text("Update progress", style = MaterialTheme.typography.labelMedium) }
+                modifier = Modifier.align(Alignment.End),
+            )
         }
     }
 }
@@ -341,9 +341,11 @@ internal fun LibraryProgress(item: LibraryItemEntity, compact: Boolean = false) 
             style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (fraction != null) LinearProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(5.dp),
-            color = if (item.kind == LibraryKind.BOOK) LocalAtmosphere.current.positive else MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest, drawStopIndicator = {})
+        if (fraction != null) PorosProgressBar(
+            fraction = fraction,
+            color = if (item.status == LibraryStatus.COMPLETED) LocalAtmosphere.current.positive else LocalAtmosphere.current.signal,
+            height = 4.dp,
+        )
     }
 }
 
@@ -458,7 +460,10 @@ private fun LibraryEditor(base: LibraryItemEntity, create: Boolean, progressOnly
             input("rating", "Personal rating (1–5, optional)", true); input("notes", "Notes / review (optional)", multi = true)
             input("start", "Started date (YYYY-MM-DD, optional)"); input("end", "Completed / watched date (YYYY-MM-DD, optional)")
             Text("Status changes keep your progress, reviews and dates. Clear a date here only when you intend to remove it.", style = MaterialTheme.typography.bodySmall)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Favorite", Modifier.weight(1f)); Switch(draft["favorite"] == "true", { markDirty(); draft["favorite"] = it.toString() }, enabled = !busy) }
+            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Favorite", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                PorosSwitch(draft["favorite"] == "true", { markDirty(); draft["favorite"] = it.toString() }, enabled = !busy)
+            }
             val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) scope.launch {
                 coverBusy = true; coverError = null
                 try { val name = importLibraryCover(context, uri); imported = imported + name; draft["cover"] = name; markDirty() }

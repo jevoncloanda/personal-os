@@ -1,42 +1,59 @@
 package com.jevon.personalos.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.compose.*
-import com.jevon.personalos.data.*
-import com.jevon.personalos.today.*
-import com.jevon.personalos.money.MoneyViewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.compose.ui.platform.LocalContext
-import com.jevon.personalos.PersonalOsApplication
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.*
 import com.jevon.personalos.BuildConfig
+import com.jevon.personalos.PersonalOsApplication
 import com.jevon.personalos.backup.BackupViewModel
 import com.jevon.personalos.cloud.CloudViewModel
-import com.jevon.personalos.subscriptions.SubscriptionViewModel
+import com.jevon.personalos.data.*
+import com.jevon.personalos.money.MoneyViewModel
 import com.jevon.personalos.schedule.RecordTarget
 import com.jevon.personalos.schedule.ScheduleViewModel
-import kotlinx.coroutines.launch
+import com.jevon.personalos.subscriptions.SubscriptionViewModel
+import com.jevon.personalos.today.*
 
 private enum class Destination(val route: String, val label: String, val icon: ImageVector) {
     TODAY("today", "Today", AppIcons.Today),
@@ -46,7 +63,6 @@ private enum class Destination(val route: String, val label: String, val icon: I
     SETTINGS("settings", "Settings", AppIcons.Settings),
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PersonalOsApp(
     model: TodayViewModel,
@@ -62,7 +78,7 @@ fun PersonalOsApp(
         com.jevon.personalos.library.LibraryViewModel(application.database, createSavedStateHandle())
     } })
     val subscriptions: SubscriptionViewModel = viewModel(factory = viewModelFactory { initializer { SubscriptionViewModel(application.database) } })
-    val schedule:ScheduleViewModel=viewModel(factory=viewModelFactory{initializer{ScheduleViewModel(application.database)}})
+    val schedule: ScheduleViewModel = viewModel(factory = viewModelFactory { initializer { ScheduleViewModel(application.database) } })
     val backup: BackupViewModel = viewModel(factory = viewModelFactory { initializer {
         BackupViewModel(application.database, application.contentResolver, BuildConfig.VERSION_NAME)
     } })
@@ -74,28 +90,27 @@ fun PersonalOsApp(
     val route = backStack?.destination?.route ?: "today"
     val current = Destination.entries.firstOrNull { it.route == route } ?: Destination.MONEY
     val snackbars = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     var quickAdd by rememberSaveable { mutableStateOf(false) }
     var requestedMoney by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedSubscription by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedLibrary by rememberSaveable { mutableStateOf<String?>(null) }
-    var scheduleDomain by rememberSaveable{mutableStateOf<String?>(null)}
-    var scheduleId by rememberSaveable{mutableStateOf("")}
-    var scheduleDay by rememberSaveable{mutableStateOf<Long?>(null)}
-    var alertDomain by rememberSaveable{mutableStateOf("REMINDER")}
-    var alertId by rememberSaveable{mutableStateOf("")}
-    fun requestSchedule(target:RecordTarget){scheduleDomain=target.domain;scheduleId=target.id;scheduleDay=target.day}
-    fun configureAlerts(target:RecordTarget){alertDomain=target.domain;alertId=target.id;nav.navigate("alerts"){launchSingleTop=true}}
+    var scheduleDomain by rememberSaveable { mutableStateOf<String?>(null) }
+    var scheduleId by rememberSaveable { mutableStateOf("") }
+    var scheduleDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var alertDomain by rememberSaveable { mutableStateOf("REMINDER") }
+    var alertId by rememberSaveable { mutableStateOf("") }
+    fun requestSchedule(target: RecordTarget) { scheduleDomain = target.domain; scheduleId = target.id; scheduleDay = target.day }
+    fun configureAlerts(target: RecordTarget) { alertDomain = target.domain; alertId = target.id; nav.navigate("alerts") { launchSingleTop = true } }
     fun navigate(destination: String) {
         val target = when {
             destination.startsWith("library/") -> { requestedLibrary = android.net.Uri.decode(destination.substringAfter('/')); "library" }
             destination == "money-budgets" -> { requestedMoney = "BUDGETS"; "money" }
-            destination.startsWith("subscription/")-> {requestedSubscription=destination.substringAfter('/');"subscriptions"}
-            destination.startsWith("event/")-> {requestSchedule(RecordTarget("EVENT",android.net.Uri.decode(destination.substringAfter('/').substringBefore('?')),destination.substringAfter("?day=","").toLongOrNull()));"schedule"}
-            destination.startsWith("reminder/")-> {requestSchedule(RecordTarget("REMINDER",android.net.Uri.decode(destination.substringAfter('/').substringBefore('?')),destination.substringAfter("?day=","").toLongOrNull()));"schedule"}
-            destination=="new-event"->{requestSchedule(RecordTarget("NEW_EVENT",""));"schedule"}
-            destination=="new-reminder"->{requestSchedule(RecordTarget("NEW_REMINDER",""));"schedule"}
-            else->destination
+            destination.startsWith("subscription/") -> { requestedSubscription = destination.substringAfter('/'); "subscriptions" }
+            destination.startsWith("event/") -> { requestSchedule(RecordTarget("EVENT", android.net.Uri.decode(destination.substringAfter('/').substringBefore('?')), destination.substringAfter("?day=", "").toLongOrNull())); "schedule" }
+            destination.startsWith("reminder/") -> { requestSchedule(RecordTarget("REMINDER", android.net.Uri.decode(destination.substringAfter('/').substringBefore('?')), destination.substringAfter("?day=", "").toLongOrNull())); "schedule" }
+            destination == "new-event" -> { requestSchedule(RecordTarget("NEW_EVENT", "")); "schedule" }
+            destination == "new-reminder" -> { requestSchedule(RecordTarget("NEW_REMINDER", "")); "schedule" }
+            else -> destination
         }
         nav.navigate(target) {
             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -103,8 +118,6 @@ fun PersonalOsApp(
             restoreState = true
         }
     }
-    // A cold notification launch can compose before NavHost installs its graph.
-    // Retain the target until the initial back-stack entry proves navigation is ready.
     LaunchedEffect(externalTarget, externalDestination, backStack) {
         if (backStack != null) {
             if (externalTarget != null) {
@@ -124,113 +137,317 @@ fun PersonalOsApp(
     }
     LaunchedEffect(settingsError) { if (settingsError) snackbars.showSnackbar("Settings couldn’t be saved. Please try again.") }
 
-    PorosBackground { BoxWithConstraints(Modifier.fillMaxSize()) {
-        val rail = maxWidth >= 600.dp
-        Row(Modifier.fillMaxSize()) {
-            if (rail) NavigationRail(Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.statusBars), containerColor = Color.Transparent) {
-                Spacer(Modifier.height(12.dp))
-                FloatingActionButton(onClick = { quickAdd = true }, containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary) { Icon(AppIcons.Add, "Quick add") }
-                Destination.entries.forEach { destination ->
-                    NavigationRailItem(selected = destination == current, onClick = { navigate(destination.route) },
-                        icon = { Icon(destination.icon, null) }, label = { Text(destination.label) })
+    PorosBackground {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val rail = maxWidth >= 600.dp
+            val tones = LocalAtmosphere.current
+            Row(Modifier.fillMaxSize()) {
+                if (rail) {
+                    PorosNavRail(
+                        current = current,
+                        onSelect = { navigate(it.route) },
+                        onQuickAdd = { quickAdd = true },
+                    )
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(tones.border))
                 }
-            }
-            Scaffold(
-                modifier = Modifier.weight(1f),
-                containerColor = Color.Transparent,
-                topBar = {
-                    val nested = route in listOf("subscriptions", "backup", "alerts", "cloud")
-                    val today = route == "today"
-                    val title = when (route) {
-                        "alerts" -> "Notifications"
-                        "backup" -> "Backup & restore"
-                        "subscriptions" -> "Subscriptions"
-                        "cloud" -> "Poros Cloud"
-                        else -> current.label
-                    }
-                    TopAppBar(title = {
-                        if (nested) Text(title, style = MaterialTheme.typography.titleLarge)
-                        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (today) 8.dp else 12.dp)) {
-                            PorosMark()
-                            Column {
-                                Text(
-                                    "Poros",
-                                    style = if (today) MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp)
-                                        else MaterialTheme.typography.titleLarge,
-                                )
-                                Text(
-                                    if (today) "TODAY" else title,
-                                    style = if (today) MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp)
-                                        else MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                Scaffold(
+                    modifier = Modifier.weight(1f),
+                    containerColor = Color.Transparent,
+                    topBar = {
+                        val nested = route in listOf("subscriptions", "backup", "alerts", "cloud")
+                        val today = route == "today"
+                        val title = when (route) {
+                            "alerts" -> "Notifications"
+                            "backup" -> "Backup & restore"
+                            "subscriptions" -> "Subscriptions"
+                            "cloud" -> "Poros Cloud"
+                            else -> current.label
                         }
-                    }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-                        navigationIcon = { if (nested) IconButton(onClick = { backDispatcher?.onBackPressed() }) { Icon(AppIcons.ArrowBack, "Back") } },
-                        actions = {
-                            DeveloperPreviewAction(model)
-                            if (route !in listOf("settings", "cloud")) IconButton(onClick = { navigate("settings") }) { Icon(AppIcons.Settings, "Settings") }
-                        })
-                },
-                bottomBar = {
-                    if (!rail && route !in listOf("backup", "alerts", "cloud")) NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
-                        Destination.entries.forEach { destination ->
-                            NavigationBarItem(selected = destination == current, onClick = { navigate(destination.route) },
-                                colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                    selectedIconColor = MaterialTheme.colorScheme.primary, selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                                icon = { Icon(destination.icon, null, Modifier.size(22.dp)) },
-                                label = { Text(destination.label, style = MaterialTheme.typography.labelSmall) })
-                        }
-                    }
-                },
-                floatingActionButton = {
-                    if (!rail && route !in listOf("backup", "alerts", "cloud")) FloatingActionButton(onClick = { quickAdd = true },
-                        containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
-                        shape = MaterialTheme.shapes.medium) { Icon(AppIcons.Add, "Quick add") }
-                },
-                snackbarHost = { SnackbarHost(snackbars) },
-            ) { padding ->
-                Column(Modifier.fillMaxSize().padding(padding)) {
-                    if (route == "today") DeveloperPreviewBanner(model)
-                    NavHost(navController = nav, startDestination = "today", modifier = Modifier.weight(1f)) {
-                        composable("today") { TodayScreen(state, model::retry, ::navigate, selectBudget = model::setTodayBudget) {schedule.complete(it,!it.completed)} }
-                        composable("money") { MoneyScreen(money, requestedMoney, { requestedMoney = null }, { nav.navigate("subscriptions") }, settings.preferredCurrency, { navigate("subscription/$it") }) }
-                        composable("settings") { SettingsScreen(settings, (state as? TodayState.Ready)?.content,
-                            model::setTheme, model::setDynamicColor, model::setPreferredCurrency, model::setTodayBudget,
-                            { nav.navigate("backup") { launchSingleTop = true } }, { navigate("money-budgets") },
-                            { nav.navigate("cloud") { launchSingleTop = true } }) }
-                        composable("backup") { BackupScreen(backup) }
-                        composable("cloud") {
-                            val cloud: CloudViewModel = viewModel(
-                                factory = viewModelFactory {
-                                    initializer {
-                                        CloudViewModel(
-                                            application.cloudSessions,
-                                            application.datasetLinking,
-                                            application.syncEngine,
-                                            scheduleSync = { application.syncWork.schedule() },
-                                        )
+                        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (nested) {
+                                    PorosIconButton(
+                                        icon = AppIcons.ArrowBack,
+                                        contentDescription = "Back",
+                                        onClick = { backDispatcher?.onBackPressed() },
+                                    )
+                                    Text(
+                                        title,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                } else {
+                                    Row(
+                                        modifier = Modifier.weight(1f).padding(start = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        PorosMark(size = 34.dp)
+                                        Column {
+                                            Text(
+                                                "Poros",
+                                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                                            )
+                                            Text(
+                                                (if (today) "TODAY" else title.uppercase()),
+                                                style = PorosMicroLabelStyle.copy(fontSize = 10.sp, letterSpacing = 0.12.em),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
-                                },
-                            )
-                            CloudScreen(cloud) { nav.navigate("backup") { launchSingleTop = true } }
+                                }
+                                DeveloperPreviewAction(model)
+                                if (route !in listOf("settings", "cloud")) {
+                                    PorosIconButton(
+                                        icon = AppIcons.Settings,
+                                        contentDescription = "Settings",
+                                        onClick = { navigate("settings") },
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            PorosDivider()
                         }
-                        composable("subscriptions") { SubscriptionScreen(subscriptions, requestedSubscription, { requestedSubscription = null }, {configureAlerts(RecordTarget("SUBSCRIPTION",it))}, settings.preferredCurrency) }
-                        composable("schedule") { ScheduleScreen(schedule,scheduleDomain?.let{RecordTarget(it,scheduleId,scheduleDay)},{scheduleDomain=null},{navigate("subscription/$it")},::configureAlerts) }
-                        composable("alerts"){AlertSettingsScreen(application.database,application.alerts,RecordTarget(alertDomain,alertId)){nav.popBackStack()}}
-                        composable("library") { LibraryScreen(library, requestedLibrary, { requestedLibrary = null }) }
+                    },
+                    bottomBar = {
+                        if (!rail && route !in listOf("backup", "alerts", "cloud")) {
+                            PorosBottomBar(
+                                current = current,
+                                onSelect = { navigate(it.route) },
+                            )
+                        }
+                    },
+                    floatingActionButton = {
+                        if (!rail && route !in listOf("backup", "alerts", "cloud")) {
+                            PorosQuickAddTrigger(onClick = { quickAdd = true })
+                        }
+                    },
+                    snackbarHost = { SnackbarHost(snackbars) },
+                ) { padding ->
+                    Column(Modifier.fillMaxSize().padding(padding)) {
+                        if (route == "today") DeveloperPreviewBanner(model)
+                        NavHost(
+                            navController = nav,
+                            startDestination = "today",
+                            modifier = Modifier.weight(1f),
+                            enterTransition = { EnterTransition.None },
+                            exitTransition = { ExitTransition.None },
+                            popEnterTransition = { EnterTransition.None },
+                            popExitTransition = { ExitTransition.None },
+                        ) {
+                            composable("today") { TodayScreen(state, model::retry, ::navigate, selectBudget = model::setTodayBudget) { schedule.complete(it, !it.completed) } }
+                            composable("money") { MoneyScreen(money, requestedMoney, { requestedMoney = null }, { nav.navigate("subscriptions") }, settings.preferredCurrency, { navigate("subscription/$it") }) }
+                            composable("settings") { SettingsScreen(settings, (state as? TodayState.Ready)?.content,
+                                model::setTheme, model::setDynamicColor, model::setPreferredCurrency, model::setTodayBudget,
+                                { nav.navigate("backup") { launchSingleTop = true } }, { navigate("money-budgets") },
+                                { nav.navigate("cloud") { launchSingleTop = true } }) }
+                            composable("backup") { BackupScreen(backup) }
+                            composable("cloud") {
+                                val cloud: CloudViewModel = viewModel(
+                                    factory = viewModelFactory {
+                                        initializer {
+                                            CloudViewModel(
+                                                application.cloudSessions,
+                                                application.datasetLinking,
+                                                application.syncEngine,
+                                                scheduleSync = { application.syncWork.schedule() },
+                                            )
+                                        }
+                                    },
+                                )
+                                CloudScreen(cloud) { nav.navigate("backup") { launchSingleTop = true } }
+                            }
+                            composable("subscriptions") { SubscriptionScreen(subscriptions, requestedSubscription, { requestedSubscription = null }, { configureAlerts(RecordTarget("SUBSCRIPTION", it)) }, settings.preferredCurrency) }
+                            composable("schedule") { ScheduleScreen(schedule, scheduleDomain?.let { RecordTarget(it, scheduleId, scheduleDay) }, { scheduleDomain = null }, { navigate("subscription/$it") }, ::configureAlerts) }
+                            composable("alerts") { AlertSettingsScreen(application.database, application.alerts, RecordTarget(alertDomain, alertId)) { nav.popBackStack() } }
+                            composable("library") { LibraryScreen(library, requestedLibrary, { requestedLibrary = null }) }
+                        }
                     }
                 }
             }
         }
-    } }
+    }
     if (quickAdd) QuickAddSheet({ quickAdd = false }) { destination ->
         quickAdd = false
         if (destination in listOf("EXPENSE", "INCOME", "TRANSFER")) { requestedMoney = destination; navigate("money") }
         else navigate(destination)
+    }
+}
+
+@Composable
+private fun PorosBottomBar(
+    current: Destination,
+    onSelect: (Destination) -> Unit,
+) {
+    val tones = LocalAtmosphere.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding(),
+    ) {
+        PorosDivider()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp)
+                .selectableGroup(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Destination.entries.forEach { destination ->
+                val active = destination == current
+                val interaction = remember { MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
+                val tint by animateColorAsState(
+                    targetValue = if (active) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(120),
+                    label = "navTint",
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .graphicsLayer { alpha = if (pressed) 0.65f else 1f }
+                        .selectable(
+                            selected = active,
+                            interactionSource = interaction,
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = { onSelect(destination) },
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(20.dp)
+                            .height(2.dp)
+                            .background(if (active) tones.signal else Color.Transparent),
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                    ) {
+                        Icon(destination.icon, null, Modifier.size(19.dp), tint = tint)
+                        Text(
+                            destination.label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.5.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            color = tint,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PorosNavRail(
+    current: Destination,
+    onSelect: (Destination) -> Unit,
+    onQuickAdd: () -> Unit,
+) {
+    val tones = LocalAtmosphere.current
+    Column(
+        modifier = Modifier
+            .width(76.dp)
+            .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(vertical = 12.dp)
+            .selectableGroup(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PorosQuickAddTrigger(onClick = onQuickAdd)
+        Spacer(Modifier.height(8.dp))
+        Destination.entries.forEach { destination ->
+            val active = destination == current
+            val interaction = remember { MutableInteractionSource() }
+            val pressed by interaction.collectIsPressedAsState()
+            val tint = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .graphicsLayer { alpha = if (pressed) 0.65f else 1f }
+                    .selectable(
+                        selected = active,
+                        interactionSource = interaction,
+                        indication = null,
+                        role = Role.Tab,
+                        onClick = { onSelect(destination) },
+                    )
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Box(Modifier.size(4.dp).background(if (active) tones.signal else Color.Transparent, CircleShape))
+                Icon(destination.icon, null, Modifier.size(19.dp), tint = tint)
+                Text(
+                    destination.label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
+                    color = tint,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PorosQuickAddTrigger(onClick: () -> Unit) {
+    val tones = LocalAtmosphere.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val bezelBg by animateColorAsState(
+        targetValue = if (pressed) tones.surfaceSecondary else tones.panel,
+        animationSpec = tween(100),
+        label = "qaBezel",
+    )
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .graphicsLayer {
+                val scale = if (pressed) 0.94f else 1f
+                scaleX = scale
+                scaleY = scale
+            }
+            .background(bezelBg, CircleShape)
+            .border(1.dp, tones.border, CircleShape)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = "Quick add" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .background(tones.signal, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(AppIcons.Add, null, Modifier.size(19.dp), tint = Color.White)
+        }
     }
 }

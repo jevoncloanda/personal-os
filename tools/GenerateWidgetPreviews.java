@@ -1,3 +1,4 @@
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -71,7 +72,8 @@ final class GenerateWidgetPreviews {
             graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             var preview = new GenerateWidgetPreviews(graphics, palette);
-            preview.fill("widget_surface", 0, 0, WIDTH, HEIGHT, 24);
+            preview.fill("widget_surface", 0, 0, WIDTH, HEIGHT, 18);
+            preview.stroke("widget_border", 1, 1, WIDTH - 2, HEIGHT - 2, 17);
             content.accept(preview);
         } finally {
             graphics.dispose();
@@ -79,63 +81,70 @@ final class GenerateWidgetPreviews {
         ImageIO.write(image, "png", directory.resolve(name + "_preview_image.png").toFile());
     }
 
+    private void title(String value, int x, int baseline) {
+        fill("widget_accent", x, baseline - 8, 6, 6, 3);
+        text(value, x + 12, baseline, 13, true, "widget_text");
+    }
+
     private void quickExpense() {
-        text("Quick Expense", 16, 38, 14, true, "widget_accent");
-        text("Edit", 386, 38, 12, true, "widget_accent");
+        title("Quick Expense", 16, 36);
+        text("Edit", 386, 36, 12, true, "widget_muted");
         String[] names = {"Transit", "Lunch", "Coffee"};
         String[] amounts = {"Rp25.000", "Rp48.000", "Rp18.000"};
         for (int i = 0; i < names.length; i++) {
             int x = 12 + (i % 2) * 207;
-            int y = 60 + (i / 2) * 85;
-            fill("widget_panel", x, y, 199, 77, 12);
-            text(names[i], x + 10, y + 31, 12, false, "widget_muted");
-            text(amounts[i], x + 10, y + 56, 20, true, "widget_text");
+            int y = 58 + (i / 2) * 86;
+            fill("widget_panel", x, y, 199, 78, 10);
+            stroke("widget_border", x, y, 199, 78, 10);
+            text(names[i], x + 12, y + 30, 12, false, "widget_muted");
+            text(amounts[i], x + 12, y + 56, 20, true, "widget_text");
         }
-        fill("widget_action_surface", 219, 145, 199, 77, 12);
+        fill("widget_action_surface", 219, 144, 199, 78, 10);
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 3; column++) {
-                fill("widget_on_action", 232 + column * 4, 179 + row * 4, 2, 2, 0);
+                fill("widget_on_action", 234 + column * 4, 178 + row * 4, 2, 2, 0);
             }
         }
-        text("Custom Amount", 251, 189, 15, true, "widget_on_action");
+        text("Custom Amount", 253, 188, 14, true, "widget_on_action");
     }
 
     private void budget() {
-        text("Monthly budget", 16, 33, 14, true, "widget_accent");
+        title("Monthly budget", 16, 33);
         text("1 – 30 Nov", 16, 52, 12, false, "widget_muted");
-        text("Rp1.250.000", 16, 119, 32, true, "widget_text");
-        text("Remaining", 16, 141, 12, false, "dashboard_positive");
-        fill("widget_progress_track", 16, 162, 398, 12, 6);
-        fill("widget_accent", 16, 162, 232, 12, 6);
-        text("Spent", 16, 198, 12, false, "widget_muted");
-        text("Rp1.750.000", 16, 218, 16, true, "widget_text");
-        text("Limit", 221, 198, 12, false, "widget_muted");
-        text("Rp3.000.000", 221, 218, 16, true, "widget_text");
+        text("Rp1.250.000", 16, 118, 32, true, "widget_text");
+        text("Remaining", 16, 140, 12, false, "dashboard_positive");
+        fill("widget_progress_track", 16, 162, 398, 8, 4);
+        fill("widget_accent", 16, 162, 232, 8, 4);
+        text("Spent", 16, 196, 12, false, "widget_muted");
+        text("Rp1.750.000", 16, 216, 16, true, "widget_text");
+        text("Limit", 221, 196, 12, false, "widget_muted");
+        text("Rp3.000.000", 221, 216, 16, true, "widget_text");
     }
 
     private void today() {
         text("19", 16, 62, 44, true, "widget_text");
-        text("Thursday", 86, 41, 14, true, "widget_accent");
-        text("Nov 2026", 86, 59, 12, false, "widget_muted");
-        text("Event · Today · 14:00", 16, 113, 12, false, "widget_accent");
-        text("Design review", 16, 143, 22, true, "widget_text");
+        title("Thursday", 86, 40);
+        text("Nov 2026", 86, 58, 12, false, "widget_muted");
+        text("Event · Today · 14:00", 16, 112, 12, false, "widget_muted");
+        text("Design review", 16, 141, 22, true, "widget_text");
+        fill("widget_border", 16, 164, 398, 1, 0);
         text("Monthly budget", 16, 192, 12, false, "widget_muted");
         text("Rp1.250.000 left", 16, 212, 14, true, "dashboard_positive");
     }
 
     private void schedule() {
-        text("Upcoming", 16, 33, 14, true, "widget_accent");
-        text("Today", 16, 78, 16, true, "widget_text");
+        title("Upcoming", 16, 33);
+        text("Today", 16, 78, 15, true, "widget_text");
         text("14:00", 16, 96, 12, true, "widget_accent");
         fill("widget_accent", 116, 56, 2, 48, 0);
-        text("Design review", 128, 77, 18, true, "widget_text");
+        text("Design review", 128, 77, 17, true, "widget_text");
         text("Event", 128, 97, 12, false, "widget_accent");
-        fill("widget_progress_track", 16, 128, 398, 1, 0);
-        text("Tomorrow", 16, 170, 16, true, "widget_text");
-        fill("dashboard_positive", 116, 151, 2, 48, 0);
-        text("Music subscription", 128, 168, 18, true, "widget_text");
-        text("Renewal · Forecast", 128, 187, 12, false, "dashboard_positive");
-        text("IDR · Rp59.000", 128, 205, 12, true, "dashboard_positive");
+        fill("widget_border", 16, 126, 398, 1, 0);
+        text("Tomorrow", 16, 168, 15, true, "widget_text");
+        fill("dashboard_positive", 116, 149, 2, 48, 0);
+        text("Music subscription", 128, 166, 17, true, "widget_text");
+        text("Renewal · Forecast", 128, 185, 12, false, "dashboard_positive");
+        text("IDR · Rp59.000", 128, 203, 12, true, "dashboard_positive");
     }
 
     private Color color(String name) {
@@ -153,5 +162,11 @@ final class GenerateWidgetPreviews {
     private void fill(String color, int x, int y, int width, int height, int radius) {
         graphics.setColor(color(color));
         graphics.fillRoundRect(x, y, width, height, radius * 2, radius * 2);
+    }
+
+    private void stroke(String color, int x, int y, int width, int height, int radius) {
+        graphics.setColor(color(color));
+        graphics.setStroke(new BasicStroke(1f));
+        graphics.drawRoundRect(x, y, width, height, radius * 2, radius * 2);
     }
 }

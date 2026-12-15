@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_error">#FFB4AB</color>
-    <color name="widget_progress_track">#6F6A80</color>
-    <color name="widget_surface">#1E1F28</color>
-    <color name="widget_panel">#282933</color>
-    <color name="widget_text">#E3E1ED</color>
-    <color name="widget_accent">#C7BFFF</color>
-    <color name="widget_muted">#C8C4D7</color>
-    <color name="widget_action_surface">#473C92</color>
-    <color name="widget_on_action">#E4DFFF</color>
-    <color name="widget_feedback_surface">@color/widget_panel</color>
-    <color name="dashboard_positive">#66DBB3</color>
-    <color name="dashboard_warning">#F0CC84</color>
+    <color name="widget_error">#F43F5E</color>
+    <color name="widget_progress_track">#26262B</color>
+    <color name="widget_surface">#0A0A0B</color>
+    <color name="widget_panel">#151517</color>
+    <color name="widget_border">#26262B</color>
+    <color name="widget_text">#F4F4F5</color>
+    <color name="widget_accent">#FF4B3A</color>
+    <color name="widget_muted">#9A9AA3</color>
+    <color name="widget_action_surface">#F4F4F5</color>
+    <color name="widget_on_action">#0A0A0B</color>
+    <color name="widget_feedback_surface">#1E1E22</color>
+    <color name="dashboard_positive">#4ADE9F</color>
+    <color name="dashboard_warning">#F5B14C</color>
 </resources>

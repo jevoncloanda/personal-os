@@ -3,5 +3,5 @@
     android:viewportWidth="108" android:viewportHeight="108">
     <!-- Transparent lettering cutouts survive Android's themed-icon alpha mask. -->
     <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
-        android:pathData="M34,66 H74 Q78,66 78,70 V80 Q78,84 74,84 H34 Q30,84 30,80 V70 Q30,66 34,66 Z M38,70 H42 Q48,70 48,75 Q48,80 42,80 H38 Z M41,72.5 V77.5 H42 Q45,77.5 45,75 Q45,72.5 42,72.5 Z M51,70 H59 V72.5 H54 V73.8 H58 V76.2 H54 V77.5 H59 V80 H51 Z M62,70 H65 L67,76.5 L69,70 H72 L68.5,80 H65.5 Z" />
+        android:pathData="M34,68 H74 Q77,68 77,71 V80 Q77,83 74,83 H34 Q31,83 31,80 V71 Q31,68 34,68 Z M38,70.5 H42 Q48,70.5 48,75.5 Q48,80.5 42,80.5 H38 Z M41,73 V78 H42 Q45,78 45,75.5 Q45,73 42,73 Z M51,70.5 H59 V73 H54 V74.3 H58 V76.7 H54 V78 H59 V80.5 H51 Z M62,70.5 H65 L67,77 L69,70.5 H72 L68.5,80.5 H65.5 Z" />
 </vector>

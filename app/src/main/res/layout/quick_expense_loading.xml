@@ -6,9 +6,9 @@
     android:padding="16dp"
     android:background="@drawable/quick_expense_background">
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="@string/quick_expense_header" android:textColor="@color/widget_accent"
-        android:textStyle="bold" android:textSize="14sp" />
+        android:text="@string/quick_expense_header" android:textColor="@color/widget_text"
+        android:textStyle="bold" android:textSize="13sp" />
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="16dp" android:text="@string/quick_expense_loading"
-        android:textColor="@color/widget_text" android:textSize="14sp" />
+        android:textColor="@color/widget_muted" android:textSize="13sp" />
 </LinearLayout>

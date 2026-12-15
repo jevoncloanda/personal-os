@@ -87,10 +87,13 @@ fun SubscriptionScreen(model: SubscriptionViewModel, requested: String?, handled
             item {
                 SectionTitle("All plans")
                 SearchField("Search subscriptions", search) { search = it }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("Active", "Inactive", "All").forEach { label ->
-                        FilterChip(selected = filter == label, onClick = { filter = label },
-                            label = { Text(label) })
+                        PorosChip(
+                            label = label,
+                            selected = filter == label,
+                            onClick = { filter = label },
+                        )
                     }
                 }
             }
@@ -120,12 +123,17 @@ fun SubscriptionScreen(model: SubscriptionViewModel, requested: String?, handled
                 DetailValue("Payment account", snapshot.accounts.firstOrNull { it.account.id == value.accountId }?.account?.let { it.name + if (it.archived) " · Archived" else "" } ?: BUDGET_ONLY_LABEL)
                 DetailValue("Expense category", snapshot.categories.firstOrNull { it.id == value.categoryId }?.name ?: "Uncategorized")
                 if (value.notes.isNotBlank()) DetailValue("Notes", value.notes)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = !busy && value.active && nextDue != null, onClick = { model.clearError(); correction = null; editor = "payment" }) { Text("Record payment") }
-                    OutlinedButton(enabled = !busy, onClick = { model.clearError(); editor = "subscription" }) { Text("Edit subscription") }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PorosPrimaryButton("Record payment", { model.clearError(); correction = null; editor = "payment" }, enabled = !busy && value.active && nextDue != null)
+                    PorosSecondaryButton("Edit subscription", { model.clearError(); editor = "subscription" }, enabled = !busy)
                 }
-                TextButton(enabled = !busy, onClick = { if (value.active) cancel = true else model.active(value.id, true) }) { Text(if (value.active) "Cancel subscription" else "Reactivate subscription") }
-                OutlinedButton(onClick={configureAlerts(value.id)}){Text("Notification timing")}
+                PorosTextAction(
+                    if (value.active) "Cancel subscription" else "Reactivate subscription",
+                    { if (value.active) cancel = true else model.active(value.id, true) },
+                    enabled = !busy,
+                    color = if (value.active) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                )
+                PorosSecondaryButton("Notification timing", { configureAlerts(value.id) })
             } }
             item { Text("Upcoming renewals", style = MaterialTheme.typography.titleLarge)
                 Text("Unpaid forecasts only. Missed cycles remain unpaid; edit the next date to explicitly reschedule them.", style = MaterialTheme.typography.bodySmall) }
@@ -342,10 +350,20 @@ internal fun BillingDateField(label: String, value: String, enabled: Boolean, co
     if (typed) {
         var input by rememberSaveable { mutableStateOf(value) }
         val valid = runCatching { LocalDate.parse(input) }.isSuccess
-        AlertDialog(onDismissRequest = { typed = false }, title = { Text(label) }, text = {
-            OutlinedTextField(input, { input = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true, isError = !valid,
-                supportingText = { if (!valid) Text("Enter a valid date.") })
-        }, confirmButton = { TextButton(enabled = valid, onClick = { dirty(); change(input); typed = false }) { Text("Use date") } },
-            dismissButton = { TextButton(onClick = { typed = false }) { Text("Cancel") } })
+        AlertDialog(
+            onDismissRequest = { typed = false },
+            containerColor = LocalAtmosphere.current.panel,
+            title = { Text(label, style = MaterialTheme.typography.titleLarge) },
+            text = {
+                PorosTextField(
+                    label = "Date (YYYY-MM-DD)",
+                    value = input,
+                    onValueChange = { input = it },
+                    error = if (!valid) "Enter a valid date." else null,
+                )
+            },
+            confirmButton = { PorosTextAction("Use date", { dirty(); change(input); typed = false }, enabled = valid) },
+            dismissButton = { PorosTextAction("Cancel", { typed = false }, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        )
     }
 }

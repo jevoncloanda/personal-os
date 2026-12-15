@@ -57,12 +57,12 @@ export function Editor({
         <fieldset className="editor-fields" disabled={pending}>
           {children}
         </fieldset>
-        {error && <p role="alert">{error}</p>}
+        {error && <p className="auth-error" role="alert">{error}</p>}
         <div className="editor-actions">
           {remove && (
             <button
               type="button"
-              className="secondary-button"
+              className="danger-button me-auto"
               disabled={pending || blocked}
               onClick={() => { if (window.confirm(`${removeLabel}?`)) void run(remove); }}
             >

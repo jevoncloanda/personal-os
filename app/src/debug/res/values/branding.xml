@@ -9,6 +9,7 @@
     <string name="quick_expense_title">Poros DEV Quick Expense</string>
     <color name="widget_surface">#FBEBE1</color>
     <color name="widget_panel">#F5DFD2</color>
+    <color name="widget_border">#DFC2B2</color>
     <color name="widget_text">#301C16</color>
     <color name="widget_muted">#664A3F</color>
     <color name="widget_accent">#823C26</color>

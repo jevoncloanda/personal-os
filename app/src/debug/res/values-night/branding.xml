@@ -2,6 +2,7 @@
 <resources>
     <color name="widget_surface">#3B291F</color>
     <color name="widget_panel">#483127</color>
+    <color name="widget_border">#614538</color>
     <color name="widget_text">#FFF0E7</color>
     <color name="widget_muted">#DFC2B2</color>
     <color name="widget_accent">#FFBA9B</color>

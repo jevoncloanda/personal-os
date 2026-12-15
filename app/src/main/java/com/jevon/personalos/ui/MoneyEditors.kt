@@ -85,38 +85,42 @@ internal fun EditorFrame(
       PorosBackground {
         SystemBarAppearance()
         Scaffold(modifier = Modifier.fillMaxSize().imePadding(), containerColor = Color.Transparent, topBar = {
-            TopAppBar(title = { Text(title, style = MaterialTheme.typography.titleLarge) }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background), navigationIcon = { IconButton(enabled = !busy, onClick = ::requestClose) { Icon(AppIcons.ArrowBack, "Cancel editing") } })
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+                Row(
+                    Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    PorosIconButton(
+                        icon = AppIcons.ArrowBack,
+                        contentDescription = "Cancel editing",
+                        enabled = !busy,
+                        onClick = ::requestClose,
+                    )
+                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                }
+                PorosDivider()
+            }
         }, bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.background) {
-                Button(
-                    enabled = !busy,
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+                PorosDivider()
+                PorosPrimaryButton(
+                    label = when {
+                        busy -> "Saving…"
+                        saveLabel != null -> saveLabel
+                        moneyKind != null -> "Save ${moneyKind.name.lowercase()}"
+                        else -> "Save"
+                    },
                     onClick = ::submit,
-                    shape = if (compact) RoundedCornerShape(12.dp)
-                        else MaterialTheme.shapes.medium,
-                    colors = if (moneyKind == null) ButtonDefaults.buttonColors()
-                        else ButtonDefaults.buttonColors(
-                            containerColor = if (moneyKind == EntryKind.INCOME)
-                                MaterialTheme.colorScheme.tertiaryContainer
-                            else MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = if (moneyKind == EntryKind.INCOME)
-                                MaterialTheme.colorScheme.onTertiaryContainer
-                            else MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
+                    enabled = !busy,
+                    icon = AppIcons.CheckCircle,
+                    containerColor = if (moneyKind == EntryKind.INCOME) LocalAtmosphere.current.positive else MaterialTheme.colorScheme.primary,
+                    contentColor = if (moneyKind == EntryKind.INCOME) Color(0xFF0A0A0B) else MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.navigationBarsPadding()
                         .padding(horizontal = if (compact) 16.dp else 20.dp, vertical = 12.dp)
-                        .fillMaxWidth().heightIn(min = 52.dp),
-                ) {
-                    Icon(AppIcons.CheckCircle, null, Modifier.size(20.dp))
-                    Text(
-                        when {
-                            busy -> "Saving…"
-                            saveLabel != null -> saveLabel
-                            moneyKind != null -> "Save ${moneyKind.name.lowercase()}"
-                            else -> "Save"
-                        },
-                        Modifier.padding(start = 8.dp),
-                    )
-                }
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
+                )
             }
         }) { padding ->
             Column(
@@ -291,17 +295,21 @@ internal fun Field(
         }
         return
     }
-    OutlinedTextField(value, { if (it != value) markDirty(); change(it) }, enabled = enabled, label = { Text(label) }, singleLine = single, modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small, isError = showError,
-        textStyle = if (prominent) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge,
-        supportingText = if (showError) { { Text(error!!) } } else null,
-        trailingIcon = trailing,
-        colors = OutlinedTextFieldDefaults.colors(
-            unfocusedContainerColor = if (prominent) Color.Transparent else LocalAtmosphere.current.panel,
-            focusedContainerColor = if (prominent) Color.Transparent else LocalAtmosphere.current.panel,
-            unfocusedBorderColor = if (prominent) Color.Transparent else LocalAtmosphere.current.border),
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = if (prominent) ImeAction.Done else if (single) ImeAction.Next else ImeAction.Default),
-        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }))
+    PorosTextField(
+        label = label,
+        value = value,
+        onValueChange = { if (it != value) markDirty(); change(it) },
+        enabled = enabled,
+        singleLine = single,
+        error = if (showError) error else null,
+        trailing = trailing,
+        autoFocus = autoFocus,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = keyboard,
+            imeAction = if (single) ImeAction.Next else ImeAction.Default,
+        ),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+    )
 }
 
 private fun amountError(value: String, code: String, signed: Boolean = false): String? = runCatching { parseMoney(value, code.trim().uppercase(Locale.ROOT), signed) }.exceptionOrNull()?.message
@@ -309,9 +317,12 @@ private fun currencyError(code: String): String? = runCatching { currencyDigits(
 
 @Composable private fun ArchiveSwitch(archived: Boolean, enabled: Boolean, set: (Boolean) -> Unit) {
     val markDirty = LocalMarkDraftDirty.current
-    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Text("Archived", Modifier.weight(1f))
-        Switch(archived, { markDirty(); set(it) }, enabled = enabled, modifier = Modifier.semanticsForArchive())
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Archived", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        PorosSwitch(archived, { markDirty(); set(it) }, enabled = enabled, modifier = Modifier.semanticsForArchive())
     }
 }
 
@@ -341,9 +352,18 @@ internal fun AccountEditor(old: AccountEntity?, id: String, busy: Boolean, error
         Text("Currency can be corrected before the first transaction. With history, create a new IDR account instead; existing amounts are never converted or relabeled.", style = MaterialTheme.typography.bodySmall)
         AmountField("Opening balance", balance, !busy, error = amountError(balance, code, true), currency = code) { balance = it }
         val markDirty = LocalMarkDraftDirty.current
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = balance.startsWith("-"), enabled = !busy, role = androidx.compose.ui.semantics.Role.Checkbox,
-            onValueChange = { negative -> markDirty(); balance = (if (negative) "-" else "") + balance.removePrefix("-") }), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Checkbox(checked = balance.startsWith("-"), onCheckedChange = null, enabled = !busy)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                value = balance.startsWith("-"),
+                enabled = !busy,
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+                role = androidx.compose.ui.semantics.Role.Checkbox,
+                onValueChange = { negative -> markDirty(); balance = (if (negative) "-" else "") + balance.removePrefix("-") },
+            ),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            PorosCheckbox(checked = balance.startsWith("-"), onCheckedChange = null, enabled = !busy)
             Text("Negative opening balance", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)
         }
         Text("Use a decimal point, without grouping. A negative opening balance is allowed. Editing it adjusts the current balance without creating income.", style = MaterialTheme.typography.bodySmall)
@@ -693,50 +713,40 @@ private fun EntryCategoryChoice(
         it.id to (it.name + if (it.archived) " · Archived" else "")
     }
     val visible = (options.take(4) + options.filter { it.first == value }).distinctBy { it.first }
-    Surface(color = LocalAtmosphere.current.panel, shape = RoundedCornerShape(12.dp)) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("CATEGORY", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(enabled = enabled, onClick = {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PorosSectionHeader(
+            title = "Category",
+            actionLabel = "All categories",
+            onAction = {
+                if (enabled) {
                     focus.clearFocus()
                     choosing = true
-                }) { Text("All categories", style = MaterialTheme.typography.labelMedium) }
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                visible.forEach { (id, label) ->
-                    FilterChip(
-                        selected = id == value,
-                        enabled = enabled,
-                        onClick = {
-                            if (id != value) {
-                                dirty()
-                                change(id)
-                            }
-                        },
-                        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-                        leadingIcon = if (id == value) {
-                            { Icon(AppIcons.CheckCircle, null, Modifier.size(16.dp)) }
-                        } else null,
-                        shape = CircleShape,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
-                    )
                 }
+            },
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            visible.forEach { (id, label) ->
+                PorosChip(
+                    label = label,
+                    selected = id == value,
+                    enabled = enabled,
+                    onClick = {
+                        if (id != value) {
+                            dirty()
+                            change(id)
+                        }
+                    },
+                )
             }
-            if (options.none { it.first == value }) Text(
-                "Selected category is unavailable. Choose a category or Uncategorized.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
         }
+        if (options.none { it.first == value }) Text(
+            "Selected category is unavailable. Choose a category or Uncategorized.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
     }
     if (choosing) EntrySelectionSheet(
         title = "Category",
@@ -750,7 +760,7 @@ private fun EntryCategoryChoice(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EntrySelectionSheet(
+internal fun EntrySelectionSheet(
     title: String,
     selected: String,
     options: List<Pair<String, String>>,
@@ -760,28 +770,33 @@ private fun EntrySelectionSheet(
     header: @Composable () -> Unit = {},
 ) {
     val dirty = LocalMarkDraftDirty.current
+    val tones = LocalAtmosphere.current
     ModalBottomSheet(
         onDismissRequest = dismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Text(title, Modifier.padding(bottom = 12.dp),
-                style = MaterialTheme.typography.titleLarge)
+            Text(title, Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.titleLarge)
             header()
             LazyColumn(
                 Modifier.fillMaxWidth().heightIn(max = 480.dp).selectableGroup(),
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
-                items(options, key = { it.first }) { (id, label) ->
-                    ListItem(
-                        headlineContent = { Text(label) },
-                        leadingContent = {
-                            RadioButton(selected = id == selected, onClick = null, enabled = enabled)
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                items(options.size, key = { options[it].first }) { index ->
+                    val (id, label) = options[index]
+                    if (index > 0) PorosDivider()
+                    val active = id == selected
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .background(if (active) tones.surfaceSecondary else Color.Transparent)
                             .selectable(
-                                selected = id == selected,
+                                selected = active,
                                 enabled = enabled,
+                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                indication = null,
                                 role = Role.RadioButton,
                                 onClick = {
                                     if (id != selected) {
@@ -790,13 +805,14 @@ private fun EntrySelectionSheet(
                                     }
                                     dismiss()
                                 },
-                            ),
-                        colors = ListItemDefaults.colors(
-                            containerColor = if (id == selected)
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-                            else Color.Transparent,
-                        ),
-                    )
+                            )
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        PorosRadio(selected = active, enabled = enabled)
+                        Text(label, style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
             }
         }
@@ -850,7 +866,13 @@ internal fun AmountField(
     val requester = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     val invalid = LocalValidateFields.current && error != null
-    val accent = if (positive) LocalAtmosphere.current.positive else MaterialTheme.colorScheme.primary
+    val tones = LocalAtmosphere.current
+    val accent = if (positive) tones.positive else tones.signal
+    val prefix = when (currency?.uppercase(Locale.ROOT)) {
+        "IDR" -> "Rp"
+        null -> ""
+        else -> currency.uppercase(Locale.ROOT)
+    }
     val textColor = if (enabled) MaterialTheme.colorScheme.onSurface
         else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     val digits = currency?.let { runCatching { currencyDigits(it) }.getOrNull() }
@@ -858,58 +880,72 @@ internal fun AmountField(
         if (autoFocus && enabled) requester.requestFocus()
     }
     Column(
-        Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            label.uppercase() + currency?.let { " · $it" }.orEmpty(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            label.uppercase(Locale.ROOT) + currency?.let { " · $it" }.orEmpty(),
+            style = PorosMicroLabelStyle,
+            color = if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // Keep input unformatted so parseMoney owns exact precision and validation.
-        BasicTextField(
-            value = value,
-            onValueChange = {
-                if (it != value) dirty()
-                change(it)
-            },
-            enabled = enabled,
-            singleLine = true,
-            textStyle = MaterialTheme.typography.displayMedium.copy(
-                textAlign = TextAlign.Center,
-                color = textColor,
-            ),
-            cursorBrush = SolidColor(if (invalid) MaterialTheme.colorScheme.error else accent),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
-                .focusRequester(requester)
-                .onFocusChanged { focused = it.isFocused }
-                .semantics {
-                    contentDescription = label + currency?.let { " in $it" }.orEmpty()
-                    if (invalid) fieldError(requireNotNull(error))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (prefix.isNotEmpty()) {
+                Text(
+                    prefix,
+                    style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = {
+                    if (it != value) dirty()
+                    change(it)
                 },
-            keyboardOptions = KeyboardOptions(
-                keyboardType = if (digits == 0) KeyboardType.Number else KeyboardType.Decimal,
-                imeAction = ImeAction.Done,
-            ),
-            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-            decorationBox = { input ->
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    if (value.isEmpty()) Text(
-                        "0",
-                        style = MaterialTheme.typography.displayMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    input()
-                }
-            },
-        )
+                enabled = enabled,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.displayMedium.copy(
+                    color = textColor,
+                    fontFeatureSettings = "tnum",
+                ),
+                cursorBrush = SolidColor(if (invalid) MaterialTheme.colorScheme.error else accent),
+                modifier = Modifier.weight(1f)
+                    .focusRequester(requester)
+                    .onFocusChanged { focused = it.isFocused }
+                    .semantics {
+                        contentDescription = label + currency?.let { " in $it" }.orEmpty()
+                        if (invalid) fieldError(requireNotNull(error))
+                    },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (digits == 0) KeyboardType.Number else KeyboardType.Decimal,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                decorationBox = { input ->
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) Text(
+                            "0",
+                            style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                        )
+                        input()
+                    }
+                },
+            )
+        }
         Box(
-            Modifier.fillMaxWidth().height(if (focused) 2.dp else 1.dp).background(
+            Modifier.fillMaxWidth().height(if (focused) 1.5.dp else 1.dp).background(
                 when {
                     invalid -> MaterialTheme.colorScheme.error
-                    focused -> accent
-                    else -> MaterialTheme.colorScheme.outlineVariant
+                    focused -> MaterialTheme.colorScheme.primary
+                    else -> tones.border
                 },
             ),
         )

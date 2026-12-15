@@ -56,20 +56,16 @@ fun ScheduleScreen(model:ScheduleViewModel,requested:RecordTarget?,handled:()->U
                         Text(selected.format(DateTimeFormatter.ofPattern("MMMM uuuu")),
                             Modifier.weight(1f).semantics { heading() },
                             style = MaterialTheme.typography.titleLarge)
-                        IconButton(onClick = { model.date.value = selected.minusMonths(1) }) {
-                            Icon(AppIcons.ChevronLeft, "Previous month")
-                        }
-                        IconButton(onClick = { model.date.value = selected.plusMonths(1) }) {
-                            Icon(AppIcons.ChevronRight, "Next month")
-                        }
-                        IconToggleButton(
-                            checked = mode == "Month",
-                            onCheckedChange = { mode = if (it) "Month" else "Agenda" },
+                        PorosIconButton(AppIcons.ChevronLeft, "Previous month", { model.date.value = selected.minusMonths(1) }, bordered = true)
+                        PorosIconButton(AppIcons.ChevronRight, "Next month", { model.date.value = selected.plusMonths(1) }, bordered = true)
+                        PorosIconButton(
+                            icon = AppIcons.CalendarMonth,
+                            contentDescription = if (mode == "Month") "Show week agenda" else "Show month calendar",
+                            onClick = { mode = if (mode == "Month") "Agenda" else "Month" },
+                            bordered = true,
+                            tint = if (mode == "Month") LocalAtmosphere.current.signal else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.semantics { stateDescription = mode },
-                        ) {
-                            Icon(AppIcons.CalendarMonth,
-                                if (mode == "Month") "Show week agenda" else "Show month calendar")
-                        }
+                        )
                     }
                     if (mode == "Agenda") WeekStrip(selected, now.toLocalDate(), snapshot, now.zone) {
                         model.date.value = it
@@ -77,34 +73,34 @@ fun ScheduleScreen(model:ScheduleViewModel,requested:RecordTarget?,handled:()->U
                         model.date.value = it
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { model.date.value = selected.minusDays(1) }) {
-                            Icon(AppIcons.ChevronLeft, "Previous day")
-                        }
+                        PorosIconButton(AppIcons.ChevronLeft, "Previous day", { model.date.value = selected.minusDays(1) })
                         Text(selected.format(DateTimeFormatter.ofPattern("EEE, d MMM")),
                             Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        IconButton(onClick = { model.date.value = selected.plusDays(1) }) {
-                            Icon(AppIcons.ChevronRight, "Next day")
-                        }
-                        TextButton(onClick = { model.date.value = now.toLocalDate() }) { Text("Today") }
+                        PorosIconButton(AppIcons.ChevronRight, "Next day", { model.date.value = selected.plusDays(1) })
+                        PorosTextAction("Today", { model.date.value = now.toLocalDate() })
                     }
                 }
             }
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     listOf("All", "Events", "Reminders").forEach { kind ->
-                        FilterChip(selected = visibleKind == kind, onClick = { visibleKind = kind },
-                            label = { Text(kind) }, shape = CircleShape,
-                            modifier = Modifier.heightIn(min = 48.dp))
+                        PorosChip(
+                            label = kind,
+                            selected = visibleKind == kind,
+                            onClick = { visibleKind = kind },
+                        )
                     }
-                    FilterChip(selected = showCompleted, onClick = { showCompleted = !showCompleted },
-                        label = { Text(if (showCompleted) "Hide completed" else "Show completed") },
-                        shape = CircleShape, modifier = Modifier.heightIn(min = 48.dp))
+                    PorosChip(
+                        label = if (showCompleted) "Hide completed" else "Show completed",
+                        selected = showCompleted,
+                        onClick = { showCompleted = !showCompleted },
+                    )
                 }
             }
             item {
-                FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    FilledTonalButton(onClick={model.clearError();editor="EVENT"}){Icon(AppIcons.Add,null);Text("New event",Modifier.padding(start=6.dp))}
-                    OutlinedButton(onClick={model.clearError();editor="REMINDER"}){Text("New reminder")}
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PorosPrimaryButton("New event", { model.clearError(); editor = "EVENT" }, icon = AppIcons.Add)
+                    PorosSecondaryButton("New reminder", { model.clearError(); editor = "REMINDER" })
                 }
             }
             if(snapshot.truncated)item{Text("Showing bounded results. Select a narrower date or reduce overlapping series to see more.",color=MaterialTheme.colorScheme.error)}
@@ -167,9 +163,9 @@ fun ScheduleScreen(model:ScheduleViewModel,requested:RecordTarget?,handled:()->U
                     if(event.notes.isNotBlank())Text(event.notes)
                     Text(repeatLabel(event.recurrence))
                     Text("Editing or deleting applies to the entire series. Single-event occurrence edits are not available.",style=MaterialTheme.typography.bodySmall)
-                    Button(enabled=!busy,onClick={model.clearError();editor="EVENT"}){Text("Edit event / series")}
-                    OutlinedButton(onClick={configureAlerts(RecordTarget("EVENT",event.id))}){Text("Notification timing")}
-                    TextButton(enabled=!busy,onClick={deleting=true}){Text("Delete event / series",color=MaterialTheme.colorScheme.error)}
+                    PorosPrimaryButton("Edit event / series", { model.clearError(); editor = "EVENT" }, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                    PorosSecondaryButton("Notification timing", { configureAlerts(RecordTarget("EVENT", event.id)) }, modifier = Modifier.fillMaxWidth())
+                    PorosTextAction("Delete event / series", { deleting = true }, enabled = !busy, color = MaterialTheme.colorScheme.error)
                 }}
             }
             if(reminder!=null){
@@ -182,9 +178,9 @@ fun ScheduleScreen(model:ScheduleViewModel,requested:RecordTarget?,handled:()->U
                     if(reminder.notes.isNotBlank())Text(reminder.notes)
                     Text(repeatLabel(reminder.recurrence));Text("Time zone: ${reminder.zoneId}",style=MaterialTheme.typography.bodySmall)
                     Text("Completion affects this occurrence only. Editing changes the entire series; schedule changes start a new revision and retain prior completion history.",style=MaterialTheme.typography.bodySmall)
-                    Button(enabled=!busy,onClick={model.clearError();editor="REMINDER"}){Text("Edit reminder / series")}
-                    OutlinedButton(enabled=reminder.dueAtMillis!=null,onClick={configureAlerts(RecordTarget("REMINDER",reminder.id))}){Text("Notification timing")}
-                    TextButton(enabled=!busy,onClick={deleting=true}){Text("Delete reminder / series",color=MaterialTheme.colorScheme.error)}
+                    PorosPrimaryButton("Edit reminder / series", { model.clearError(); editor = "REMINDER" }, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                    PorosSecondaryButton("Notification timing", { configureAlerts(RecordTarget("REMINDER", reminder.id)) }, enabled = reminder.dueAtMillis != null, modifier = Modifier.fillMaxWidth())
+                    PorosTextAction("Delete reminder / series", { deleting = true }, enabled = !busy, color = MaterialTheme.colorScheme.error)
                 }}
                 if(reminder.recurrence.frequency!=null){
                     item{Text("Occurrences",style=MaterialTheme.typography.titleLarge)}
@@ -263,9 +259,9 @@ private fun WeekStrip(
                         Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium)
                         Box(Modifier.size(4.dp).background(
                             when {
+                                date == today -> LocalAtmosphere.current.signal
                                 active -> MaterialTheme.colorScheme.onPrimary
-                                date == today -> LocalAtmosphere.current.positive
-                                date in occupied -> MaterialTheme.colorScheme.primary
+                                date in occupied -> MaterialTheme.colorScheme.onSurfaceVariant
                                 else -> Color.Transparent
                             }, CircleShape,
                         ))
@@ -291,16 +287,33 @@ internal fun ReminderRow(
         AgendaReminderContent(item, now, busy, status, overdue, complete, open)
         return
     }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.small) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        Checkbox(item.completed,onCheckedChange={complete()},enabled=!busy,modifier=Modifier.semantics{contentDescription="${if(item.completed)"Reopen" else "Complete"} ${item.reminder.title} ${item.day?.let{LocalDate.ofEpochDay(it)}?:"undated"}"})
-        TextButton(onClick=open,modifier=Modifier.weight(1f),shape=MaterialTheme.shapes.small,contentPadding=PaddingValues(vertical=8.dp,horizontal=12.dp)){
-            Column(Modifier.fillMaxWidth()){
-                Text(item.reminder.title,style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurface)
-                Text("$status${item.due?.let{" · "+Instant.ofEpochMilli(it).atZone(now.zone).format(DateTimeFormatter.ofPattern(if(item.reminder.dateOnly)"d MMM uuuu" else "d MMM, HH:mm"))}.orEmpty()}${if(item.reminder.recurrence.frequency!=null)" · Repeats" else ""}",style=MaterialTheme.typography.bodySmall,color=if(overdue)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+    PorosGroupedPanel {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            PorosCheckbox(
+                checked = item.completed,
+                onCheckedChange = { complete() },
+                enabled = !busy,
+                circular = true,
+                overdue = overdue,
+                modifier = Modifier.semantics {
+                    contentDescription = "${if (item.completed) "Reopen" else "Complete"} ${item.reminder.title} ${item.day?.let { LocalDate.ofEpochDay(it) } ?: "undated"}"
+                },
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .porosClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = open)
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+            ) {
+                Text(item.reminder.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    "$status${item.due?.let { " · " + Instant.ofEpochMilli(it).atZone(now.zone).format(DateTimeFormatter.ofPattern(if (item.reminder.dateOnly) "d MMM uuuu" else "d MMM, HH:mm")) }.orEmpty()}${if (item.reminder.recurrence.frequency != null) " · Repeats" else ""}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
-    }
     }
 }
 @Composable
@@ -314,15 +327,24 @@ private fun AgendaReminderContent(
     open: () -> Unit,
 ) {
     val largeText = LocalDensity.current.fontScale > 1.3f
-    Surface(color = if (item.completed) MaterialTheme.colorScheme.surfaceContainerLow
-        else LocalAtmosphere.current.panel, shape = MaterialTheme.shapes.medium) {
+    PorosGroupedPanel {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(item.completed, onCheckedChange = { complete() }, enabled = !busy,
+            PorosCheckbox(
+                checked = item.completed,
+                onCheckedChange = { complete() },
+                enabled = !busy,
+                circular = true,
+                overdue = overdue,
                 modifier = Modifier.semantics {
                     contentDescription = "${if (item.completed) "Reopen" else "Complete"} ${item.reminder.title} ${item.day?.let { LocalDate.ofEpochDay(it) } ?: "undated"}"
-                })
-            Surface(onClick = open, color = Color.Transparent, shape = MaterialTheme.shapes.small,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                },
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .porosClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = open),
+            ) {
                 Column(Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(item.reminder.title, style = MaterialTheme.typography.titleSmall,
@@ -367,15 +389,15 @@ private fun EventRow(item: EventOccurrence, zone: ZoneId, open: () -> Unit) {
                 Column(Modifier.width(48.dp).fillMaxHeight().padding(top = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+                    Box(Modifier.size(7.dp).background(LocalAtmosphere.current.signal, CircleShape))
                     Text(time, style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Box(Modifier.width(1.dp).weight(1f).background(MaterialTheme.colorScheme.outlineVariant))
+                    Box(Modifier.width(1.dp).weight(1f).background(LocalAtmosphere.current.border))
                 }
                 EventAgendaCard(item, zone, Modifier.weight(1f), open)
             }
         } else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(time, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text(time, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             EventAgendaCard(item, zone, Modifier.fillMaxWidth(), open)
         }
     }
@@ -383,11 +405,17 @@ private fun EventRow(item: EventOccurrence, zone: ZoneId, open: () -> Unit) {
 
 @Composable
 private fun EventAgendaCard(item: EventOccurrence, zone: ZoneId, modifier: Modifier, open: () -> Unit) {
-    Surface(onClick = open, modifier = modifier, color = LocalAtmosphere.current.panel,
-        shape = MaterialTheme.shapes.medium) {
+    val tones = LocalAtmosphere.current
+    Surface(
+        onClick = open,
+        modifier = modifier,
+        color = tones.panel,
+        shape = MaterialTheme.shapes.medium,
+        border = androidx.compose.foundation.BorderStroke(1.dp, tones.border),
+    ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(AppIcons.CalendarMonth, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(AppIcons.CalendarMonth, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Event", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
             Text(item.event.title, style = MaterialTheme.typography.titleMedium)
@@ -464,15 +492,16 @@ private fun MonthGrid(
                                 Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.titleSmall,
                                     color = when {
                                         active -> MaterialTheme.colorScheme.onPrimary
-                                        date == today -> MaterialTheme.colorScheme.primary
+                                        date == today -> LocalAtmosphere.current.signal
                                         date.month == selected.month -> MaterialTheme.colorScheme.onSurface
                                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                                     })
                                 Box(Modifier.size(4.dp).background(
                                     when {
+                                        date == today -> LocalAtmosphere.current.signal
                                         date !in occupied -> Color.Transparent
                                         active -> MaterialTheme.colorScheme.onPrimary
-                                        else -> MaterialTheme.colorScheme.primary
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                                     }, CircleShape,
                                 ))
                             }

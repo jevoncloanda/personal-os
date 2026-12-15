@@ -19,6 +19,26 @@ export function projectToday(snapshot: Snapshot, currency: string, date: string)
   const remaining = limit - spent;
   const renewals = unpaidRenewals(snapshot, today, today + 8);
   const items = scheduleItems(snapshot, today, today + 8).filter((item) => !item.complete);
+  const enjoying = recordsOf(snapshot, 'libraryItems')
+    .filter(({ data }) => data.status === 'ACTIVE')
+    .sort((a, b) => b.data.updatedAtMillis - a.data.updatedAtMillis)
+    .slice(0, 4)
+    .map(({ id, data }) => {
+      const kindLabel = { MOVIE: 'Watching', SERIES: 'Watching', GAME: 'Playing', BOOK: 'Reading' }[data.kind];
+      const progress = data.kind === 'GAME' && data.completionPercent !== null
+        ? `${data.completionPercent}%`
+        : data.kind === 'SERIES' && data.season !== null
+          ? `S${data.season}${data.episode !== null ? ` E${data.episode}` : ''}`
+          : data.total !== null
+            ? `${data.progress}/${data.total}`
+            : data.progress ? String(data.progress) : '';
+      return {
+        id,
+        title: data.title,
+        detail: [kindLabel, data.author || data.subtitle].filter(Boolean).join(' · '),
+        progress,
+      };
+    });
 
   return {
     budget: selected && limit > 0n ? {
@@ -56,5 +76,6 @@ export function projectToday(snapshot: Snapshot, currency: string, date: string)
       detail: formatDay(day, { month: 'short', day: 'numeric' }),
       amount: money(plan.data.amountMinor, plan.data.currencyCode),
     })),
+    enjoying,
   };
 }

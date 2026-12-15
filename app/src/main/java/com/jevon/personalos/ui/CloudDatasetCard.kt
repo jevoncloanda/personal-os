@@ -80,16 +80,20 @@ internal fun CloudDatasetCard(
                             )
                             TextButton(onClick = openBackup) { Text("Open Backup & restore") }
                         }
-                        else -> Button(
+                        else -> PorosPrimaryButton(
+                            label = review.choice.action(),
                             onClick = { confirmLink = review },
                             enabled = !ui.busy,
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text(review.choice.action()) }
+                        )
                     }
                 }
-                OutlinedButton(
-                    onClick = model::inspectLink, enabled = !ui.busy, modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (review == null) "Review datasets" else "Check again") }
+                PorosSecondaryButton(
+                    label = if (review == null) "Review datasets" else "Check again",
+                    onClick = model::inspectLink,
+                    enabled = !ui.busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             !matches -> {
                 CloudDetail(
@@ -131,12 +135,13 @@ internal fun CloudDatasetCard(
                         .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(milliseconds))
                 } ?: "Yet to sync"
                 CloudDetail("Last synchronized · $date")
-                OutlinedButton(
+                PorosSecondaryButton(
+                    label = "Sync now",
                     onClick = model::syncNow,
                     enabled = !ui.busy && status.state != SyncState.SYNCHRONIZING &&
                         initialization?.blocked != true,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Sync now") }
+                )
                 if (status.conflicts > 0 || !ui.conflicts.isNullOrEmpty()) {
                     TextButton(onClick = model::reviewConflicts, enabled = !ui.busy) { Text("Review conflicts") }
                 }
@@ -153,14 +158,18 @@ internal fun CloudDatasetCard(
                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 ConflictVersions(conflict)
                 if (conflict.resolvable) {
-                    OutlinedButton(
-                        onClick = { confirmResolution = conflict to true }, enabled = !ui.busy,
+                    PorosSecondaryButton(
+                        label = "Keep local changes",
+                        onClick = { confirmResolution = conflict to true },
+                        enabled = !ui.busy,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Keep local changes") }
-                    OutlinedButton(
-                        onClick = { confirmResolution = conflict to false }, enabled = !ui.busy,
+                    )
+                    PorosSecondaryButton(
+                        label = "Use cloud version",
+                        onClick = { confirmResolution = conflict to false },
+                        enabled = !ui.busy,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Use cloud version") }
+                    )
                 } else {
                     CloudDetail("Poros kept these changes for review. They need a recovery workflow that preserves related records.")
                 }

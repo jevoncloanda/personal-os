@@ -1,13 +1,15 @@
-import { Eye, EyeOff } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { useSession } from './useSession';
 
 export function SignIn({
   account,
   appearance,
+  markSrc,
 }: {
   account: ReturnType<typeof useSession>;
   appearance: ReactNode;
+  markSrc: string;
 }) {
   const [visible, setVisible] = useState(false);
 
@@ -35,13 +37,22 @@ export function SignIn({
     <main className="auth-screen">
       <div className="auth-appearance">{appearance}</div>
       <section className="panel auth-panel" aria-label={account.checking ? 'Session status' : 'Sign in'}>
-        <div className="auth-brand"><img src="/poros-mark.png" width="32" height="32" alt="" />Poros</div>
+        <div className="auth-brand">
+          <img src={markSrc} width="32" height="32" alt="" />
+          <span>Poros</span>
+          <span className="auth-brand-meta">WEB</span>
+        </div>
         {account.checking ? (
           <p className="auth-status" role="status">Checking your session…</p>
         ) : (
           <>
             <h1>Sign in</h1>
-            {account.error && <p className="auth-error" role="alert">{account.error}</p>}
+            {account.error && (
+              <p className="auth-error" role="alert">
+                <AlertCircle aria-hidden="true" />
+                <span>{account.error}</span>
+              </p>
+            )}
             {account.retryLogout ? (
               <button className="secondary-button" onClick={() => void account.signOut()} disabled={account.busy}>
                 {account.busy ? 'Signing out…' : 'Retry sign-out'}

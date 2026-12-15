@@ -10,9 +10,13 @@ export function porosShell(): Plugin {
         const files = [
           '/',
           '/manifest.webmanifest',
+          '/favicon.svg',
+          '/poros-mark-dark.svg',
+          '/poros-mark-light.svg',
           '/poros-mark.png',
           '/poros-192.png',
           '/poros-512.png',
+          '/poros-maskable-512.png',
           ...Object.keys(bundle).filter((name) => name.startsWith('assets/')).map((name) => `/${name}`),
         ].sort();
         const index = bundle['index.html'];

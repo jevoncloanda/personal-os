@@ -73,18 +73,58 @@ internal fun AlertSettingsScreen(database:PersonalDatabase,delivery:LocalAlerts,
             }
         }
         val dirty=LocalMarkDraftDirty.current
-        Row(Modifier.fillMaxWidth().toggleable(enabled,enabled=!busy,role=Role.Checkbox,onValueChange={dirty();enabled=it}).heightIn(min=56.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Checkbox(enabled,onCheckedChange=null);Text("Alerts for this record",Modifier.padding(start=12.dp))}
-        Text(status.message,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        if(!status.enabled)Button(onClick={if(Build.VERSION.SDK_INT>=33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.POST_NOTIFICATIONS) else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,context.packageName))}){Text("Enable Android notifications")}
-        TextButton(onClick={context.startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,context.packageName).putExtra(Settings.EXTRA_CHANNEL_ID,"personal-os-${target.domain.lowercase()}"))}){Text("Android category settings")}
-        Text("Choose when this device should alert you. Saving a reminder or payment forecast never records a Money expense.",style=MaterialTheme.typography.bodySmall)
-        val values=selected.split(',').mapNotNull{it.toIntOrNull()}.toSet()
-        (choices+values.filter{v->choices.none{it.first==v}}.map{it to "$it minutes before"}).forEach{(lead,label)->
-            Row(Modifier.fillMaxWidth().toggleable(lead in values,enabled=enabled&&!busy,role=Role.Checkbox,onValueChange={checked->dirty();selected=(if(checked)values+lead else values-lead).sorted().joinToString(",")}).heightIn(min=48.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Checkbox(lead in values,onCheckedChange=null,enabled=enabled&&!busy);Text(label,Modifier.padding(start=12.dp))}
+        Row(
+            Modifier.fillMaxWidth().toggleable(
+                enabled,
+                enabled = !busy,
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+                role = Role.Checkbox,
+                onValueChange = { dirty(); enabled = it },
+            ).heightIn(min = 52.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            PorosCheckbox(enabled, onCheckedChange = null)
+            Text("Alerts for this record", Modifier.padding(start = 10.dp))
         }
-        if(target.domain!="SUBSCRIPTION"){
-            Field("Custom notice (minutes)",custom,enabled&&!busy,androidx.compose.ui.text.input.KeyboardType.Number){custom=it}
-            OutlinedButton(enabled=enabled&&!busy,onClick={val n=custom.toIntOrNull();if(n==null||n !in 0..20160)error="Use 0–20160 minutes" else {dirty();selected=(values+n).sorted().joinToString(",");custom="";error=null}}){Text("Add custom notice")}
+        Text(status.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!status.enabled) PorosPrimaryButton("Enable Android notifications", {
+            if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+        })
+        PorosTextAction("Android category settings", {
+            context.startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).putExtra(Settings.EXTRA_CHANNEL_ID, "personal-os-${target.domain.lowercase()}"))
+        })
+        Text("Choose when this device should alert you. Saving a reminder or payment forecast never records a Money expense.", style = MaterialTheme.typography.bodySmall)
+        val values = selected.split(',').mapNotNull { it.toIntOrNull() }.toSet()
+        PorosGroupedPanel {
+            val all = choices + values.filter { v -> choices.none { it.first == v } }.map { it to "$it minutes before" }
+            all.forEachIndexed { index, (lead, label) ->
+                if (index > 0) PorosDivider()
+                Row(
+                    Modifier.fillMaxWidth().toggleable(
+                        lead in values,
+                        enabled = enabled && !busy,
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Checkbox,
+                        onValueChange = { checked -> dirty(); selected = (if (checked) values + lead else values - lead).sorted().joinToString(",") },
+                    ).heightIn(min = 48.dp).padding(horizontal = 12.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    PorosCheckbox(lead in values, onCheckedChange = null, enabled = enabled && !busy)
+                    Text(label, Modifier.padding(start = 10.dp))
+                }
+            }
+        }
+        if (target.domain != "SUBSCRIPTION") {
+            Field("Custom notice (minutes)", custom, enabled && !busy, androidx.compose.ui.text.input.KeyboardType.Number) { custom = it }
+            PorosSecondaryButton("Add custom notice", {
+                val n = custom.toIntOrNull()
+                if (n == null || n !in 0..20160) error = "Use 0–20160 minutes"
+                else { dirty(); selected = (values + n).sorted().joinToString(","); custom = ""; error = null }
+            }, enabled = enabled && !busy)
         }
         CalendarTimeField("Date-based alert time",time,enabled&&!busy){time=it}
         Text("This local time applies to subscriptions, all-day events and date-only reminders. Timed items use their own event/due time. Up to six alerts; no exact-time guarantee.",style=MaterialTheme.typography.bodySmall)

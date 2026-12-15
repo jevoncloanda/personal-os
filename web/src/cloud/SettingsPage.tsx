@@ -95,7 +95,7 @@ function Devices({ sessionId, resume }: { sessionId: string; resume: Revalidate 
   );
 }
 
-export function SettingsPage({ session, resume, cloud, theme, setTheme, busy, error, signOut }: {
+export function SettingsPage({ session, resume, cloud, theme, setTheme, busy, error, signOut, markSrc }: {
   session: Session;
   resume: Revalidate;
   cloud: CloudData;
@@ -104,6 +104,7 @@ export function SettingsPage({ session, resume, cloud, theme, setTheme, busy, er
   busy: boolean;
   error: string;
   signOut: () => Promise<void>;
+  markSrc: string;
 }) {
   return (
     <div className="settings-stack">
@@ -138,7 +139,13 @@ export function SettingsPage({ session, resume, cloud, theme, setTheme, busy, er
       </section>
       <section className="panel account-panel" aria-labelledby="about-title">
         <h2 id="about-title">About</h2>
-        <p>Poros Web {packageInfo.version}</p>
+        <div className="about-brand">
+          <img src={markSrc} width="36" height="36" alt="" />
+          <div>
+            <strong className="block text-sm font-semibold text-text">Poros Web</strong>
+            <p className="mono-meta text-muted">v{packageInfo.version}</p>
+          </div>
+        </div>
       </section>
       <section className="panel account-panel" aria-labelledby="account-title">
         <h2 id="account-title">Account</h2>

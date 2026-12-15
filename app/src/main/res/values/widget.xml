@@ -7,8 +7,8 @@
     <string name="today_widget_description">Your day, selected budget and upcoming priorities.</string>
     <string name="schedule_widget_description">Upcoming events and open reminders.</string>
     <string name="dashboard_widget_loading">Loading…</string>
-    <color name="widget_error">#BA1A1A</color>
-    <color name="widget_progress_track">#8B859D</color>
+    <color name="widget_error">#BE123C</color>
+    <color name="widget_progress_track">#DFDFDA</color>
     <string name="quick_expense_title">Poros Quick Expense</string>
     <string name="quick_expense_header">Quick Expense</string>
     <string name="quick_expense_no_presets">No presets yet</string>
@@ -21,14 +21,15 @@
     <string name="widget_presets">Presets</string>
     <string name="widget_setup">Set up</string>
     <string name="widget_enter">Enter</string>
-    <color name="widget_surface">#F7F5FC</color>
+    <color name="widget_surface">#F5F5F3</color>
     <color name="widget_panel">#FFFFFF</color>
-    <color name="widget_text">#131B2E</color>
-    <color name="widget_accent">#4648D4</color>
-    <color name="widget_muted">#585466</color>
-    <color name="widget_action_surface">#4648D4</color>
+    <color name="widget_border">#DFDFDA</color>
+    <color name="widget_text">#111113</color>
+    <color name="widget_accent">#D93829</color>
+    <color name="widget_muted">#66666E</color>
+    <color name="widget_action_surface">#111113</color>
     <color name="widget_on_action">#FFFFFF</color>
-    <color name="widget_feedback_surface">#E4DFFF</color>
-    <color name="dashboard_positive">#006C50</color>
-    <color name="dashboard_warning">#805400</color>
+    <color name="widget_feedback_surface">#EBEBE7</color>
+    <color name="dashboard_positive">#1E8E5A</color>
+    <color name="dashboard_warning">#C67D14</color>
 </resources>

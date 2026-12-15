@@ -43,7 +43,8 @@ private fun RepeatFields(
             "MONTHLY" to "Monthly",
             "YEARLY" to "Yearly",
         ).forEach { (value, label) ->
-            FilterChip(
+            PorosChip(
+                label = label,
                 selected = frequency == value,
                 enabled = enabled,
                 onClick = {
@@ -52,17 +53,6 @@ private fun RepeatFields(
                         setFrequency(value)
                     }
                 },
-                label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-                leadingIcon = if (frequency == value) {
-                    { Icon(AppIcons.CheckCircle, null, Modifier.size(16.dp)) }
-                } else null,
-                modifier = Modifier.heightIn(min = 48.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                ),
             )
         }
     }

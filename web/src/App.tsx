@@ -62,7 +62,7 @@ export function App() {
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = palette;
     document.querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', palette === 'dark' ? '#0d0e16' : '#faf8ff');
+      ?.setAttribute('content', palette === 'dark' ? '#0A0A0B' : '#F5F5F3');
 
     try {
       localStorage.setItem(themeKey, theme);
@@ -70,6 +70,8 @@ export function App() {
       // The active theme still works when the browser disallows storage.
     }
   }, [theme, palette]);
+
+  const markSrc = palette === 'dark' ? '/poros-mark-dark.svg' : '/poros-mark-light.svg';
 
   const appearance = (
     <button
@@ -82,19 +84,20 @@ export function App() {
     </button>
   );
 
-  if (!account.session) return <SignIn account={account} appearance={appearance} />;
+  if (!account.session) return <SignIn account={account} appearance={appearance} markSrc={markSrc} />;
   return (
     <AppShell key={account.session.deviceId} account={account} session={account.session}
-      theme={theme} setTheme={setTheme} appearance={appearance} />
+      theme={theme} setTheme={setTheme} appearance={appearance} markSrc={markSrc} />
   );
 }
 
-function AppShell({ account, session, theme, setTheme, appearance }: {
+function AppShell({ account, session, theme, setTheme, appearance, markSrc }: {
   account: ReturnType<typeof useSession>;
   session: Session;
   theme: Theme;
   setTheme: (theme: Theme) => void;
   appearance: ReactNode;
+  markSrc: string;
 }) {
   const [page, setPage] = useState(currentPage);
   const [collapsed, setCollapsed] = useState(false);
@@ -106,6 +109,8 @@ function AppShell({ account, session, theme, setTheme, appearance }: {
   const today = localDate();
   const StatusIcon = cloud.status === 'Needs attention' ? CloudOff
     : cloud.status === 'Synced' ? Cloud : RefreshCw;
+  const syncDotState = cloud.status === 'Needs attention' ? 'error'
+    : cloud.status === 'Synced' ? 'synced' : 'syncing';
 
   useEffect(() => {
     function navigate() {
@@ -130,7 +135,7 @@ function AppShell({ account, session, theme, setTheme, appearance }: {
 
       <aside className="sidebar">
         <a className="brand" href="#/today" aria-label="Poros home">
-          <img src="/poros-mark.png" width="32" height="32" alt="" />
+          <img src={markSrc} width="28" height="28" alt="" />
           <span>Poros</span>
         </a>
         <nav className="primary-nav" id="primary-nav" aria-label="Main navigation">
@@ -162,7 +167,10 @@ function AppShell({ account, session, theme, setTheme, appearance }: {
 
       <div className="workspace">
         <header className="topbar">
-          <span className="cloud-label">Poros Cloud</span>
+          <span className="cloud-label">
+            <span className="status-dot" data-state={syncDotState} aria-hidden="true" />
+            Poros Cloud
+          </span>
           <div className="topbar-tools">
             <span className="sync-status">
               <StatusIcon aria-hidden="true" />
@@ -226,7 +234,8 @@ function AppShell({ account, session, theme, setTheme, appearance }: {
           {page.id === 'library' && cloud.hasSnapshot && <LibraryPage cloud={cloud} />}
           {page.id === 'settings' && (
             <SettingsPage session={session} cloud={cloud} resume={account.resume} theme={theme}
-              setTheme={setTheme} busy={account.busy} error={account.error} signOut={account.signOut} />
+              setTheme={setTheme} busy={account.busy} error={account.error} signOut={account.signOut}
+              markSrc={markSrc} />
           )}
         </main>
       </div>

@@ -64,6 +64,7 @@ private val revisionKey = ActionParameters.Key<String>("revision")
 private val refreshKey = longPreferencesKey("refresh")
 private val canvas = ColorProvider(R.color.widget_surface)
 private val panel = ColorProvider(R.color.widget_panel)
+private val border = ColorProvider(R.color.widget_border)
 private val foreground = ColorProvider(R.color.widget_text)
 private val accent = ColorProvider(R.color.widget_accent)
 private val muted = ColorProvider(R.color.widget_muted)
@@ -263,14 +264,14 @@ private fun Tile(
     val gap = if (minimal) 2 else 4
     val padding = if (minimal || width < 100) 6 else 10
     Box(modifier.padding(gap.dp)) {
-        Column(
-            GlanceModifier.fillMaxSize()
-                .background(if (tile.emphasized) actionSurface else panel)
-                .cornerRadius(widgetPanelRadius).clickable(tile.action)
-                .semantics { contentDescription = tile.description }
-                .padding(horizontal = padding.dp, vertical = if (compact) 3.dp else 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+                Column(
+                    GlanceModifier.fillMaxSize()
+                        .background(ImageProvider(if (tile.emphasized) R.drawable.quick_expense_custom_tile else R.drawable.quick_expense_tile))
+                        .clickable(tile.action)
+                        .semantics { contentDescription = tile.description }
+                        .padding(horizontal = padding.dp, vertical = if (compact) 3.dp else 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
             if (tile.emphasized) {
                 Row(
                     GlanceModifier.fillMaxWidth(),
@@ -394,7 +395,7 @@ private fun ActionLabel(
             GlanceModifier.background(panel).cornerRadius(widgetPanelRadius)
                 .padding(horizontal = 8.dp, vertical = 3.dp)
         } else GlanceModifier
-        Label(text, accent, modifier = style, bold = true, fontSize = 12, maxLines = 1)
+        Label(text, if (filled) accent else muted, modifier = style, bold = true, fontSize = 12, maxLines = 1)
     }
 }
 

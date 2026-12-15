@@ -40,13 +40,23 @@ internal fun BackupScreen(model: BackupViewModel) {
             Text("Your backup file", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Text("Backups are unencrypted JSON. Anyone who can read the file can read your financial and personal information. Choose a trusted location.", style = MaterialTheme.typography.bodyMedium)
             Text("A checksum checks for damage; it does not verify who created a backup. No cloud account or storage permission is required.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(enabled = state.working == null, onClick = {
-                val timestamp = DateTimeFormatter.ofPattern("uuuuMMdd-HHmmss")
-                    .withZone(ZoneOffset.UTC)
-                    .format(Instant.now())
-                create.launch("$backupFilenamePrefix-$timestamp.json")
-            }, shape = MaterialTheme.shapes.medium, modifier = Modifier.heightIn(min = 48.dp)) { Text("Export backup") }
-            OutlinedButton(enabled = state.working == null, onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, shape = MaterialTheme.shapes.medium, modifier = Modifier.heightIn(min = 48.dp)) { Text("Restore backup") }
+            PorosPrimaryButton(
+                label = "Export backup",
+                enabled = state.working == null,
+                onClick = {
+                    val timestamp = DateTimeFormatter.ofPattern("uuuuMMdd-HHmmss")
+                        .withZone(ZoneOffset.UTC)
+                        .format(Instant.now())
+                    create.launch("$backupFilenamePrefix-$timestamp.json")
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            PorosSecondaryButton(
+                label = "Restore backup",
+                enabled = state.working == null,
+                onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         if (state.working != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -75,8 +85,17 @@ internal fun BackupScreen(model: BackupViewModel) {
     if (confirm && state.preview != null) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Replace local records?") },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("All supported local personal records will be replaced by this backup, including transactions and archived history. This cannot be undone without a current backup. Export one first if you have not already.")
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(acknowledged, role = Role.Checkbox, onValueChange = { acknowledged = it }), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(acknowledged, onCheckedChange = null)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                    acknowledged,
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Checkbox,
+                    onValueChange = { acknowledged = it },
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PorosCheckbox(acknowledged, onCheckedChange = null)
                 Text("I understand this replaces my local data", Modifier.padding(start = 8.dp))
             }
         } },
