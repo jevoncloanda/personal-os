@@ -19,16 +19,20 @@ import com.jevon.personalos.alerts.recordTarget
 class MainActivity : ComponentActivity() {
     private var record by mutableStateOf<RecordTarget?>(null)
     private var widgetDestination by mutableStateOf<String?>(null)
+    private var widgetQuickReturn by mutableStateOf(false)
     private fun readWidgetDestination(intent: Intent?): String? =
         intent?.getStringExtra("widgetDestination")?.takeIf {
-            it in setOf("today", "money-budgets", "schedule", "subscriptions")
+            it in setOf("today", "money-budgets", "schedule", "subscriptions", "new-reminder", "new-event")
         }
+    private fun readWidgetQuickReturn(intent: Intent?): Boolean =
+        intent?.getBooleanExtra("widgetQuickReturn", false) == true
     private fun readTarget(intent:Intent?)=intent?.recordTarget()
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         record = readTarget(intent)
         widgetDestination = readWidgetDestination(intent)
+        widgetQuickReturn = readWidgetQuickReturn(intent)
     }
     override fun onResume() {
         super.onResume()
@@ -41,14 +45,24 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         record=readTarget(intent)
         widgetDestination = readWidgetDestination(intent)
+        widgetQuickReturn = readWidgetQuickReturn(intent)
         setContent {
             val model: TodayViewModel = viewModel()
             val settings = model.settings.collectAsStateWithLifecycle().value
             PersonalOsTheme(settings) {
-                PersonalOsApp(model, settings, record, widgetDestination) {
+                PersonalOsApp(
+                    model = model,
+                    settings = settings,
+                    externalTarget = record,
+                    externalDestination = widgetDestination,
+                    externalQuickReturn = widgetQuickReturn,
+                    onReturnToLauncher = { moveTaskToBack(true) },
+                ) {
                     record = null
                     widgetDestination = null
+                    widgetQuickReturn = false
                     intent?.removeExtra("widgetDestination")
+                    intent?.removeExtra("widgetQuickReturn")
                 }
             }
         }

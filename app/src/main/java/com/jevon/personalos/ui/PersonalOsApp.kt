@@ -69,6 +69,8 @@ fun PersonalOsApp(
     settings: Settings,
     externalTarget: RecordTarget? = null,
     externalDestination: String? = null,
+    externalQuickReturn: Boolean = false,
+    onReturnToLauncher: () -> Unit = {},
     externalHandled: () -> Unit = {},
 ) {
     SystemBarAppearance()
@@ -97,6 +99,7 @@ fun PersonalOsApp(
     var scheduleDomain by rememberSaveable { mutableStateOf<String?>(null) }
     var scheduleId by rememberSaveable { mutableStateOf("") }
     var scheduleDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var scheduleQuickReturn by rememberSaveable { mutableStateOf(false) }
     var alertDomain by rememberSaveable { mutableStateOf("REMINDER") }
     var alertId by rememberSaveable { mutableStateOf("") }
     fun requestSchedule(target: RecordTarget) { scheduleDomain = target.domain; scheduleId = target.id; scheduleDay = target.day }
@@ -130,6 +133,8 @@ fun PersonalOsApp(
                 }
                 externalHandled()
             } else if (externalDestination != null) {
+                scheduleQuickReturn = externalQuickReturn &&
+                    externalDestination in setOf("new-reminder", "new-event")
                 navigate(externalDestination)
                 externalHandled()
             }
@@ -264,7 +269,20 @@ fun PersonalOsApp(
                                 CloudScreen(cloud) { nav.navigate("backup") { launchSingleTop = true } }
                             }
                             composable("subscriptions") { SubscriptionScreen(subscriptions, requestedSubscription, { requestedSubscription = null }, { configureAlerts(RecordTarget("SUBSCRIPTION", it)) }, settings.preferredCurrency) }
-                            composable("schedule") { ScheduleScreen(schedule, scheduleDomain?.let { RecordTarget(it, scheduleId, scheduleDay) }, { scheduleDomain = null }, { navigate("subscription/$it") }, ::configureAlerts) }
+                            composable("schedule") {
+                                ScheduleScreen(
+                                    model = schedule,
+                                    requested = scheduleDomain?.let { RecordTarget(it, scheduleId, scheduleDay) },
+                                    handled = { scheduleDomain = null },
+                                    openSubscription = { navigate("subscription/$it") },
+                                    configureAlerts = ::configureAlerts,
+                                    quickReturn = scheduleQuickReturn,
+                                    onQuickReturnFinished = {
+                                        scheduleQuickReturn = false
+                                        onReturnToLauncher()
+                                    },
+                                )
+                            }
                             composable("alerts") { AlertSettingsScreen(application.database, application.alerts, RecordTarget(alertDomain, alertId)) { nav.popBackStack() } }
                             composable("library") { LibraryScreen(library, requestedLibrary, { requestedLibrary = null }) }
                         }

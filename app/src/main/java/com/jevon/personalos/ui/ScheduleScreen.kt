@@ -31,13 +31,23 @@ import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScheduleScreen(model:ScheduleViewModel,requested:RecordTarget?,handled:()->Unit,openSubscription:(String)->Unit,configureAlerts:(RecordTarget)->Unit) {
+fun ScheduleScreen(
+    model: ScheduleViewModel,
+    requested: RecordTarget?,
+    handled: () -> Unit,
+    openSubscription: (String) -> Unit,
+    configureAlerts: (RecordTarget) -> Unit,
+    quickReturn: Boolean = false,
+    onQuickReturnFinished: () -> Unit = {},
+) {
     val data by model.state.collectAsStateWithLifecycle(); val selected by model.date.collectAsStateWithLifecycle()
     val focus by model.focus.collectAsStateWithLifecycle(); val busy by model.busy.collectAsStateWithLifecycle(); val error by model.error.collectAsStateWithLifecycle()
     var mode by rememberSaveable {mutableStateOf("Agenda")}; var editor by rememberSaveable {mutableStateOf<String?>(null)}
+    var draftTitle by rememberSaveable { mutableStateOf("") }
+    var draftDate by rememberSaveable { mutableStateOf<String?>(null) }
     var showCompleted by rememberSaveable {mutableStateOf(false)}; var deleting by rememberSaveable {mutableStateOf(false)}
     var visibleKind by rememberSaveable { mutableStateOf("All") }
-    LaunchedEffect(requested){if(requested!=null){model.clearError();if(requested.domain.startsWith("NEW_")){model.focus.value=null;editor=requested.domain.removePrefix("NEW_")}else model.focus.value=requested;handled()}}
+    LaunchedEffect(requested){if(requested!=null){model.clearError();if(requested.domain.startsWith("NEW_")){model.focus.value=null;draftTitle="";draftDate=null;editor=requested.domain.removePrefix("NEW_")}else model.focus.value=requested;handled()}}
     BackHandler(focus!=null&&editor==null){model.focus.value=null;model.clearError()}
     val snapshot=data
     if(snapshot==null){Column(Modifier.padding(20.dp)){if(error==null)CircularProgressIndicator()else{Text(error!!);Button(onClick=model::retry){Text("Try again")}}};return}
@@ -99,8 +109,8 @@ fun ScheduleScreen(model:ScheduleViewModel,requested:RecordTarget?,handled:()->U
             }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PorosPrimaryButton("New event", { model.clearError(); editor = "EVENT" }, icon = AppIcons.Add)
-                    PorosSecondaryButton("New reminder", { model.clearError(); editor = "REMINDER" })
+                    PorosPrimaryButton("New event", { model.clearError(); draftTitle = ""; draftDate = null; editor = "EVENT" }, icon = AppIcons.Add)
+                    PorosSecondaryButton("New reminder", { model.clearError(); draftTitle = ""; draftDate = null; editor = "REMINDER" })
                 }
             }
             if(snapshot.truncated)item{Text("Showing bounded results. Select a narrower date or reduce overlapping series to see more.",color=MaterialTheme.colorScheme.error)}
@@ -193,18 +203,55 @@ fun ScheduleScreen(model:ScheduleViewModel,requested:RecordTarget?,handled:()->U
         }
         if(error!=null&&editor==null)item{Text(error!!,color=MaterialTheme.colorScheme.error)}
     }
+    val finishEditor: (RecordTarget?) -> Unit = { savedTarget ->
+        editor = null
+        draftTitle = ""
+        draftDate = null
+        if (quickReturn) {
+            onQuickReturnFinished()
+        } else if (savedTarget != null) {
+            model.focus.value = savedTarget
+        }
+    }
+    val draftDay = draftDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: selected
     if (editor == "EVENT") key(focus?.id) {
-        EventEditor(event, selected, busy, error, { editor = null },
-            snapshot.alerts.filter { event != null && it.eventId == event.id },
-            openAlerts = event?.let { { editor = null; configureAlerts(RecordTarget("EVENT", it.id)) } }) { value, create ->
-            model.event(value, create) { editor = null; model.focus.value = RecordTarget("EVENT", value.id) }
+        EventEditor(
+            old = event,
+            selected = draftDay,
+            busy = busy,
+            error = error,
+            close = { finishEditor(null) },
+            alerts = snapshot.alerts.filter { event != null && it.eventId == event.id },
+            openAlerts = event?.let { { editor = null; configureAlerts(RecordTarget("EVENT", it.id)) } },
+            initialTitle = if (event == null) draftTitle else "",
+            onSwitchToReminder = if (event == null) { currentTitle, currentDate ->
+                model.clearError()
+                draftTitle = currentTitle
+                draftDate = currentDate
+                editor = "REMINDER"
+            } else null,
+        ) { value, create ->
+            model.event(value, create) { finishEditor(RecordTarget("EVENT", value.id)) }
         }
     }
     if (editor == "REMINDER") key(focus?.id) {
-        ReminderEditor(reminder, selected, busy, error, { editor = null },
-            snapshot.alerts.filter { reminder != null && it.reminderId == reminder.id },
-            openAlerts = reminder?.takeIf { it.dueAtMillis != null }?.let { { editor = null; configureAlerts(RecordTarget("REMINDER", it.id)) } }) { value, create ->
-            model.reminder(value, create) { editor = null; model.focus.value = RecordTarget("REMINDER", value.id) }
+        ReminderEditor(
+            old = reminder,
+            selected = draftDay,
+            busy = busy,
+            error = error,
+            close = { finishEditor(null) },
+            alerts = snapshot.alerts.filter { reminder != null && it.reminderId == reminder.id },
+            openAlerts = reminder?.takeIf { it.dueAtMillis != null }?.let { { editor = null; configureAlerts(RecordTarget("REMINDER", it.id)) } },
+            initialTitle = if (reminder == null) draftTitle else "",
+            onSwitchToEvent = if (reminder == null) { currentTitle, currentDate ->
+                model.clearError()
+                draftTitle = currentTitle
+                draftDate = currentDate
+                editor = "EVENT"
+            } else null,
+        ) { value, create ->
+            model.reminder(value, create) { finishEditor(RecordTarget("REMINDER", value.id)) }
         }
     }
     if(deleting&&focus!=null)AlertDialog(onDismissRequest={deleting=false},title={Text("Delete entire record or series?")},text={Text("All occurrences, completion history and alert preferences for this record will be removed. Money and subscription records are unaffected.")},confirmButton={TextButton(enabled=!busy,onClick={val target=focus!!;deleting=false;model.delete(target){model.focus.value=null}}){Text("Delete series")}},dismissButton={TextButton(onClick={deleting=false}){Text("Keep record")}})

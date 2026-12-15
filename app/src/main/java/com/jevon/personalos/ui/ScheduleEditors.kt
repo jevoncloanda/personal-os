@@ -11,7 +11,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.jevon.personalos.data.*
@@ -160,18 +159,6 @@ private fun NotificationSummary(
     }
 }
 
-@Composable
-private fun DateTimePair(
-    content: @Composable RowScope.() -> Unit,
-    largeContent: @Composable ColumnScope.() -> Unit,
-) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth < 340.dp || LocalDensity.current.fontScale > 1.15f) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = largeContent)
-        } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
-    }
-}
-
 private fun repeatIssue(frequency: String, interval: String, until: String, date: String): String? {
     if (frequency == "NONE") return null
     val count = interval.toIntOrNull()
@@ -237,13 +224,23 @@ private fun ScheduleErrorGroup(
 }
 
 @Composable
-internal fun EventEditor(old: EventEntity?, selected: LocalDate, busy: Boolean, error: String?, close: () -> Unit,
-    alerts: List<AlertPreferenceEntity> = emptyList(), openAlerts: (() -> Unit)? = null, save: (EventEntity, Boolean) -> Unit) {
+internal fun EventEditor(
+    old: EventEntity?,
+    selected: LocalDate,
+    busy: Boolean,
+    error: String?,
+    close: () -> Unit,
+    alerts: List<AlertPreferenceEntity> = emptyList(),
+    openAlerts: (() -> Unit)? = null,
+    initialTitle: String = "",
+    onSwitchToReminder: ((String, String) -> Unit)? = null,
+    save: (EventEntity, Boolean) -> Unit,
+) {
     val id = rememberSaveable { old?.id ?: UUID.randomUUID().toString() }
     val base = old?.let { Instant.ofEpochMilli(it.startsAtMillis).atZone(ZoneId.of(it.zoneId)) }
         ?: selected.atTime(9, 0).atZone(ZoneId.systemDefault())
     val end = old?.let { Instant.ofEpochMilli(it.endsAtMillis).atZone(ZoneId.of(it.zoneId)) } ?: base.plusHours(1)
-    var title by rememberSaveable { mutableStateOf(old?.title.orEmpty()) }
+    var title by rememberSaveable { mutableStateOf(old?.title ?: initialTitle) }
     var notes by rememberSaveable { mutableStateOf(old?.notes.orEmpty()) }
     var location by rememberSaveable { mutableStateOf(old?.location.orEmpty()) }
     var allDay by rememberSaveable { mutableStateOf(old?.allDay ?: false) }
@@ -251,6 +248,7 @@ internal fun EventEditor(old: EventEntity?, selected: LocalDate, busy: Boolean, 
     var lastDate by rememberSaveable { mutableStateOf((if (old?.allDay == true) end.toLocalDate().minusDays(1) else end.toLocalDate()).toString()) }
     var startTime by rememberSaveable { mutableStateOf(base.toLocalTime().withSecond(0).withNano(0).toString()) }
     var endTime by rememberSaveable { mutableStateOf(end.toLocalTime().withSecond(0).withNano(0).toString()) }
+    var expandedWheel by rememberSaveable { mutableStateOf<String?>(null) }
     var zone by rememberSaveable { mutableStateOf(old?.zoneId ?: ZoneId.systemDefault().id) }
     var frequency by rememberSaveable { mutableStateOf(old?.recurrence?.frequency?.name ?: "NONE") }
     var interval by rememberSaveable { mutableStateOf((old?.recurrence?.interval ?: 1).toString()) }
@@ -290,47 +288,92 @@ internal fun EventEditor(old: EventEntity?, selected: LocalDate, busy: Boolean, 
         saveLabel = "Save event",
         revealOptionsError = titleIssue == null && firstError != null,
     ) {
+        if (old == null && onSwitchToReminder != null) {
+            PorosSegmentedControl(
+                options = listOf("REMINDER" to "Reminder", "EVENT" to "Event"),
+                selected = "EVENT",
+                enabled = !busy,
+                onSelect = { kind ->
+                    if (kind == "REMINDER") onSwitchToReminder(title, date)
+                },
+            )
+        }
         Field(
             "Event title", title, !busy,
             prominent = true,
             autoFocus = old == null,
             error = titleIssue,
         ) { title = it }
-        FormToggle("All-day event", allDay, !busy) { allDay = it }
+        FormToggle("All-day event", allDay, !busy) {
+            allDay = it
+            if (it) expandedWheel = null
+        }
         val changeDate: (String) -> Unit = { value ->
-            if (lastDate == date) lastDate = value
+            val oldStartDate = runCatching { LocalDate.parse(date) }.getOrNull()
+            val oldEndDate = runCatching { LocalDate.parse(lastDate) }.getOrNull()
+            val newStartDate = runCatching { LocalDate.parse(value) }.getOrNull()
+            if (allDay) {
+                if (lastDate == date || (oldEndDate != null && newStartDate != null && newStartDate > oldEndDate)) {
+                    lastDate = value
+                }
+            } else if (oldStartDate != null && oldEndDate != null && newStartDate != null) {
+                val oldStart = parseWheelTime(startTime)
+                val oldEnd = parseWheelTime(endTime)
+                if (lastDate == date) {
+                    lastDate = value
+                } else if (oldStart != null && oldEnd != null) {
+                    val (shiftedDate, shiftedTime) = shiftEventEndForNewStart(
+                        oldStartDate, oldStart, oldEndDate, oldEnd, newStartDate, oldStart,
+                    )
+                    lastDate = shiftedDate.toString()
+                    endTime = formatWheelTime(shiftedTime.hour, shiftedTime.minute)
+                }
+            } else if (lastDate == date) {
+                lastDate = value
+            }
             date = value
         }
+        val changeStartTime: (String) -> Unit = { next ->
+            val oldStartDate = runCatching { LocalDate.parse(date) }.getOrNull()
+            val oldEndDate = runCatching { LocalDate.parse(lastDate) }.getOrNull()
+            val oldStart = parseWheelTime(startTime)
+            val oldEnd = parseWheelTime(endTime)
+            val newStart = parseWheelTime(next)
+            if (oldStartDate != null && oldEndDate != null && oldStart != null && oldEnd != null && newStart != null) {
+                val (shiftedDate, shiftedTime) = shiftEventEndForNewStart(
+                    oldStartDate, oldStart, oldEndDate, oldEnd, oldStartDate, newStart,
+                )
+                lastDate = shiftedDate.toString()
+                endTime = formatWheelTime(shiftedTime.hour, shiftedTime.minute)
+            }
+            startTime = next
+        }
         ScheduleErrorGroup(timingIssue, firstError) {
-            DateTimePair(content = {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BillingDateField("Start date", date, !busy, compact = true, change = changeDate)
-                    if (!allDay) CalendarTimeField("Start time", startTime, !busy, compact = true) {
-                        startTime = it
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BillingDateField(
-                        if (allDay) "Last day (inclusive)" else "End date",
-                        lastDate, !busy, compact = true,
-                    ) { lastDate = it }
-                    if (!allDay) CalendarTimeField("End time", endTime, !busy, compact = true) {
-                        endTime = it
-                    }
-                }
-            }, largeContent = {
-                BillingDateField("Start date", date, !busy, compact = true, change = changeDate)
-                if (!allDay) CalendarTimeField("Start time", startTime, !busy, compact = true) {
-                    startTime = it
-                }
-                BillingDateField(
-                    if (allDay) "Last day (inclusive)" else "End date",
-                    lastDate, !busy, compact = true,
-                ) { lastDate = it }
-                if (!allDay) CalendarTimeField("End time", endTime, !busy, compact = true) {
-                    endTime = it
-                }
-            })
+            BillingDateField("Start date", date, !busy, compact = true, change = changeDate)
+            if (!allDay) {
+                InlineTimeWheelField(
+                    label = "Start time",
+                    value = startTime,
+                    expanded = expandedWheel == "START",
+                    enabled = !busy,
+                    onToggleExpand = { expandedWheel = if (expandedWheel == "START") null else "START" },
+                    onChange = changeStartTime,
+                )
+            }
+            BillingDateField(
+                if (allDay) "Last day (inclusive)" else "End date",
+                lastDate, !busy, compact = true,
+            ) { lastDate = it }
+            if (!allDay) {
+                InlineTimeWheelField(
+                    label = "End time",
+                    value = endTime,
+                    expanded = expandedWheel == "END",
+                    enabled = !busy,
+                    onToggleExpand = { expandedWheel = if (expandedWheel == "END") null else "END" },
+                    onChange = { endTime = it },
+                )
+            }
         }
         MoreOptions(
             optionsSummary(frequency, interval, until, notes, zone, alerts, location),
@@ -361,17 +404,33 @@ internal fun EventEditor(old: EventEntity?, selected: LocalDate, busy: Boolean, 
 }
 
 @Composable
-internal fun ReminderEditor(old: ReminderEntity?, selected: LocalDate, busy: Boolean, error: String?, close: () -> Unit,
-    alerts: List<AlertPreferenceEntity> = emptyList(), openAlerts: (() -> Unit)? = null, save: (ReminderEntity, Boolean) -> Unit) {
+internal fun ReminderEditor(
+    old: ReminderEntity?,
+    selected: LocalDate,
+    busy: Boolean,
+    error: String?,
+    close: () -> Unit,
+    alerts: List<AlertPreferenceEntity> = emptyList(),
+    openAlerts: (() -> Unit)? = null,
+    initialTitle: String = "",
+    onSwitchToEvent: ((String, String) -> Unit)? = null,
+    save: (ReminderEntity, Boolean) -> Unit,
+) {
     val id = rememberSaveable { old?.id ?: UUID.randomUUID().toString() }
     val zoneId = old?.zoneId ?: ZoneId.systemDefault().id
     val base = old?.dueAtMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneId.of(zoneId)) } ?: selected.atTime(9, 0).atZone(ZoneId.of(zoneId))
-    var title by rememberSaveable { mutableStateOf(old?.title.orEmpty()) }
+    val today = remember { LocalDate.now() }
+    val tomorrow = remember(today) { today.plusDays(1) }
+    var title by rememberSaveable { mutableStateOf(old?.title ?: initialTitle) }
     var notes by rememberSaveable { mutableStateOf(old?.notes.orEmpty()) }
     var hasDate by rememberSaveable { mutableStateOf(old == null || old.dueAtMillis != null) }
     var timed by rememberSaveable { mutableStateOf(old?.let { !it.dateOnly } ?: false) }
     var date by rememberSaveable { mutableStateOf(base.toLocalDate().toString()) }
-    var time by rememberSaveable { mutableStateOf(base.toLocalTime().withSecond(0).withNano(0).toString()) }
+    var time by rememberSaveable {
+        val initial = if (old != null && !old.dateOnly) base.toLocalTime().withSecond(0).withNano(0) else LocalTime.of(9, 0)
+        mutableStateOf(formatWheelTime(initial.hour, initial.minute))
+    }
+    var wheelOpen by rememberSaveable { mutableStateOf(false) }
     var zone by rememberSaveable { mutableStateOf(zoneId) }
     var frequency by rememberSaveable { mutableStateOf(old?.recurrence?.frequency?.name ?: "NONE") }
     var interval by rememberSaveable { mutableStateOf((old?.recurrence?.interval ?: 1).toString()) }
@@ -413,6 +472,16 @@ internal fun ReminderEditor(old: ReminderEntity?, selected: LocalDate, busy: Boo
         saveLabel = "Save reminder",
         revealOptionsError = titleIssue == null && firstError != null,
     ) {
+        if (old == null && onSwitchToEvent != null) {
+            PorosSegmentedControl(
+                options = listOf("REMINDER" to "Reminder", "EVENT" to "Event"),
+                selected = "REMINDER",
+                enabled = !busy,
+                onSelect = { kind ->
+                    if (kind == "EVENT") onSwitchToEvent(title, date)
+                },
+            )
+        }
         Field(
             "Reminder title", title, !busy,
             prominent = true,
@@ -421,43 +490,91 @@ internal fun ReminderEditor(old: ReminderEntity?, selected: LocalDate, busy: Boo
         ) { title = it }
         val dirty = LocalMarkDraftDirty.current
         ScheduleErrorGroup(timingIssue, firstError) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Box(Modifier.weight(1f)) {
-                    BillingDateField(
-                        "Due date (optional)", if (hasDate) date else "",
-                        !busy, compact = true,
-                    ) {
-                        date = it
+                PorosChip(
+                    label = "Today",
+                    selected = hasDate && date == today.toString(),
+                    enabled = !busy,
+                    onClick = {
+                        dirty()
+                        date = today.toString()
                         hasDate = true
-                    }
-                }
-                if (hasDate) IconButton(enabled = !busy, onClick = {
-                    dirty()
-                    hasDate = false
-                }) { Icon(AppIcons.Add, "Remove due date", Modifier.rotate(45f)) }
+                    },
+                )
+                PorosChip(
+                    label = "Tomorrow",
+                    selected = hasDate && date == tomorrow.toString(),
+                    enabled = !busy,
+                    onClick = {
+                        dirty()
+                        date = tomorrow.toString()
+                        hasDate = true
+                    },
+                )
+                PorosChip(
+                    label = "No date",
+                    selected = !hasDate,
+                    enabled = !busy,
+                    onClick = {
+                        dirty()
+                        hasDate = false
+                        timed = false
+                        wheelOpen = false
+                    },
+                )
             }
             if (hasDate) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                BillingDateField(
+                    "Due date", date,
+                    !busy, compact = true,
                 ) {
-                    Box(Modifier.weight(1f)) {
-                        // A date-only reminder stays untimed until the picker confirms a time.
-                        CalendarTimeField(
-                            "Time (optional)", if (timed) time else "",
-                            !busy, compact = true,
-                        ) {
-                            time = it
+                    date = it
+                    hasDate = true
+                }
+                // A date-only reminder stays untimed until the user explicitly adds or picks a time.
+                InlineTimeWheelField(
+                    label = "Time",
+                    value = if (timed) time else "",
+                    placeholder = "Add time (date only)",
+                    expanded = wheelOpen && timed,
+                    enabled = !busy,
+                    onToggleExpand = {
+                        if (!timed) {
+                            dirty()
                             timed = true
+                            wheelOpen = true
+                        } else {
+                            wheelOpen = !wheelOpen
                         }
-                    }
-                    if (timed) IconButton(enabled = !busy, onClick = {
-                        dirty()
+                    },
+                    onChange = { next ->
+                        time = next
+                        timed = true
+                    },
+                    onClear = {
                         timed = false
-                    }) { Icon(AppIcons.Add, "Remove due time", Modifier.rotate(45f)) }
+                        wheelOpen = false
+                    },
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    listOf("09:00", "13:00", "18:00", "21:00").forEach { preset ->
+                        PorosChip(
+                            label = preset,
+                            selected = timed && time == preset,
+                            enabled = !busy,
+                            onClick = {
+                                dirty()
+                                time = preset
+                                timed = true
+                            },
+                        )
+                    }
                 }
             } else Text(
                 "No date · no repeats or alerts",

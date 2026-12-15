@@ -134,6 +134,9 @@ final class GenerateWidgetPreviews {
 
     private void schedule() {
         title("Upcoming", 16, 33);
+        fill("widget_action_surface", 384, 14, 30, 30, 8);
+        fill("widget_on_action", 398, 22, 2, 14, 0);
+        fill("widget_on_action", 392, 28, 14, 2, 0);
         text("Today", 16, 78, 15, true, "widget_text");
         text("14:00", 16, 96, 12, true, "widget_accent");
         fill("widget_accent", 116, 56, 2, 48, 0);

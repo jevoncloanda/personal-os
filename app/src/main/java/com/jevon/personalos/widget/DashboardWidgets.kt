@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.clickable
@@ -57,6 +59,7 @@ private val muted = ColorProvider(R.color.widget_muted)
 private val signal = ColorProvider(R.color.widget_accent)
 private val error = ColorProvider(R.color.widget_error)
 private val track = ColorProvider(R.color.widget_progress_track)
+private val actionSurface = ColorProvider(R.color.widget_action_surface)
 private val positive = ColorProvider(R.color.dashboard_positive)
 private val warning = ColorProvider(R.color.dashboard_warning)
 
@@ -154,11 +157,14 @@ private fun dashboardAction(
     context: Context,
     destination: String,
     target: RecordTarget? = null,
+    quickReturn: Boolean = false,
 ): Action {
     val intent = Intent(context, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         .putExtra("widgetDestination", destination)
+    if (quickReturn) intent.putExtra("widgetQuickReturn", true)
     val identity = Uri.Builder().scheme("poros-widget").authority(destination)
+    if (quickReturn) identity.appendQueryParameter("return", "1")
     target?.let {
         identity.appendPath(it.domain).appendPath(it.id)
         it.day?.let { day -> identity.appendPath(day.toString()) }
@@ -336,16 +342,26 @@ private fun Renewal(context: Context, data: DashboardData) {
 
 @Composable
 private fun ColumnScope.ScheduleContent(context: Context, data: DashboardData, layout: DashboardLayout) {
-    if (!layout.short) WidgetHeader("Upcoming")
+    Row(
+        GlanceModifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(GlanceModifier.defaultWeight()) {
+            WidgetTitle("Upcoming", compact = layout.short)
+        }
+        Spacer(GlanceModifier.width(if (layout.short) 6.dp else 8.dp))
+        ScheduleQuickAddButton(context, compact = layout.short)
+    }
+    Gap(if (layout.short) 4 else 6)
     if (data.items.isEmpty()) {
         Column(GlanceModifier.fillMaxWidth().defaultWeight(),
             verticalAlignment = Alignment.CenterVertically) {
-            WidgetText("Nothing coming up", size = if (layout.short) 18 else 24,
+            WidgetText("Nothing coming up", size = if (layout.short) 16 else 22,
                 bold = true, lines = 2)
             if (!layout.short) {
-                Gap(8)
+                Gap(6)
                 WidgetText("No events or renewals in the next 30 days, or open reminders.",
-                    color = muted, size = 14, lines = 3)
+                    color = muted, size = 13, lines = 3)
             }
         }
     } else if (layout.scrollAgenda) {
@@ -361,6 +377,33 @@ private fun ColumnScope.ScheduleContent(context: Context, data: DashboardData, l
     } else {
         AgendaRow(context, data.items.first(), GlanceModifier.fillMaxWidth().defaultWeight(),
             compact = layout.compact, minimal = layout.short)
+    }
+}
+
+@Composable
+private fun ScheduleQuickAddButton(context: Context, compact: Boolean) {
+    val hitWidth = if (compact) 36.dp else 44.dp
+    val hitHeight = if (compact) 28.dp else 34.dp
+    val visualSize = if (compact) 26.dp else 30.dp
+    val iconSize = if (compact) 13.dp else 15.dp
+    Box(
+        GlanceModifier.width(hitWidth).height(hitHeight)
+            .clickable(dashboardAction(context, "new-reminder", quickReturn = true))
+            .semantics { contentDescription = "Add reminder or event" },
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Box(
+            GlanceModifier.size(visualSize)
+                .background(actionSurface)
+                .cornerRadius(8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_add),
+                contentDescription = null,
+                modifier = GlanceModifier.size(iconSize),
+            )
+        }
     }
 }
 
